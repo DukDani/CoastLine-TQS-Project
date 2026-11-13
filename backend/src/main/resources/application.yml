@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: coastline
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/coastline
+    username: postgres
+    password: postgres
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  flyway:
+    enabled: true
+
+server:
+  port: 8080

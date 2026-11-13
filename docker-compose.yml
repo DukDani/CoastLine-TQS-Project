@@ -1,0 +1,90 @@
+
+services:
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: coastline-frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - coastline-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: coastline-backend
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/coastline
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: teste
+      SPRING_RABBITMQ_PASSWORD: teste
+
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    depends_on:
+      database:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - coastline-network
+
+  database:
+    image: postgres:17-alpine
+    container_name: coastline-database
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: coastline
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d coastline"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - coastline-network
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: coastline-rabbitmq
+    hostname: coastline-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: teste
+      RABBITMQ_DEFAULT_PASS: teste
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - coastline-network
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+
+networks:
+  coastline-network:
+    driver: bridge
