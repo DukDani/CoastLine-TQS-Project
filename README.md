@@ -4,12 +4,17 @@
 
 ## 1. Project abstract
 
-**CoastLine** is a light-mobility *fleet-as-a-service* platform. A specialised operator runs a fleet of
-e-bikes, e-scooters, cargo bikes and adapted bikes for an institutional client (a fictional coastal
-municipality). Residents and visitors use the vehicles for short trips between hubs, under zone rules.
+**CoastLine** is a light-mobility *fleet-as-a-service* platform that helps tourists get around a
+coastal town whose population grows sharply in summer. Under a municipal concession, a specialized
+operator runs a fleet of e-bikes and e-scooters between hubs at the beach, the historic center, the
+marina and the main transport stops. Visitors sign up as guests, buy a single trip, a day pass or a
+multi-day pass, and ride short trips between hubs. All names (town, operator, people) are fictional.
 
-> **Concretization:** _TODO — confirm the wording approved at checkpoint I1 (e.g. municipal concession
-> with zones, policy engine, dynamic pricing and rebalancing, as in the [architecture](docs/general_architecture.png))._
+> **Concretization:** municipal concession focused on tourist transport. The operator keeps the fleet
+> and its maintenance within an SLA that is stricter in high season; the municipality sets the rules of
+> use (season calendar, caps per zone, speed limits, hub capacity) and follows the service through KPIs.
+> What sets CoastLine apart is seasonality: prices, zone caps and SLA deadlines change automatically
+> with the season. Details in the [Product Specification report](docs/).
 
 ### Architecture
 
@@ -28,23 +33,26 @@ Walking-skeleton slice: **simulator → RabbitMQ → backend telemetry adapter �
 
 | Name | Role |
 |---|---|
-| _TODO_ | Team Coordinator |
-| _TODO_ | Product Owner |
-| _TODO_ | QA Engineer |
-| _TODO_ | DevOps Master |
+| Daniel Duque | Team Coordinator |
+| Guilherme Martins | Product Owner |
+| _Vacant (see note)_ | QA Engineer |
+| Pedro Rocha | DevOps Master |
 
 All members are developers.
+
+> The team was formed with four members, but the fourth has not joined. The teaching staff is
+> reviewing the team composition; the QA Engineer role will be assigned once that is settled.
 
 ## 3. Project bookmarks
 
 | Resource | Link |
 |---|---|
-| Jira backlog | _TODO_ |
-| Xray test plan | _TODO_ |
-| Static analysis (SonarCloud) | _TODO_ |
-| API documentation (Swagger UI) | `http://<host>:8080/swagger-ui.html` |
-| Observability dashboard | _TODO (I4+)_ |
-| Deployed application | _TODO (I3)_ |
+| Jira backlog | [CL project (coastlinetqs.atlassian.net)](https://coastlinetqs.atlassian.net/jira/software/projects/CL/summary) |
+| Xray test plan | _Set up in I2_ |
+| Static analysis (SonarCloud) | _Set up in I2_ |
+| API documentation (Swagger UI) | Local: http://localhost:8080/swagger-ui.html (hosted link from I3) |
+| Observability dashboard | _Planned for I4_ |
+| Deployed application | _Planned for I3_ |
 | Product Specification report | [`docs/`](docs) |
 | QA Manual | [`docs/`](docs) |
 
