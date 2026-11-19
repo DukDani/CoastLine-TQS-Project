@@ -1,0 +1,11 @@
+# Environment / secrets
+.env
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+
+# Office lock files
+~$*

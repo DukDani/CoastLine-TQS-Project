@@ -1,1 +1,93 @@
-# TQS-Project-Group-35
+# CoastLine — TQS Project (Group 35)
+
+[![CI](https://github.com/DukDani/CoastLine-TQS-Project/actions/workflows/ci.yml/badge.svg)](https://github.com/DukDani/CoastLine-TQS-Project/actions/workflows/ci.yml)
+
+## 1. Project abstract
+
+**CoastLine** is a light-mobility *fleet-as-a-service* platform that helps tourists get around a
+coastal town whose population grows sharply in summer. Under a municipal concession, a specialized
+operator runs a fleet of e-bikes and e-scooters between hubs at the beach, the historic center, the
+marina and the main transport stops. Visitors sign up as guests, buy a single trip, a day pass or a
+multi-day pass, and ride short trips between hubs. All names (town, operator, people) are fictional.
+
+> **Concretization:** municipal concession focused on tourist transport. The operator keeps the fleet
+> and its maintenance within an SLA that is stricter in high season; the municipality sets the rules of
+> use (season calendar, caps per zone, speed limits, hub capacity) and follows the service through KPIs.
+> What sets CoastLine apart is seasonality: prices, zone caps and SLA deadlines change automatically
+> with the season. Details in the [Product Specification report](docs/).
+
+### Architecture
+
+![General architecture](docs/general_architecture.png)
+
+| Module | Tech | Purpose |
+|---|---|---|
+| [`backend/`](backend) | Spring Boot 4 · Java 21 · PostgreSQL · Flyway | REST API and business modules |
+| [`frontend/`](frontend) | React 19 · Vite · Tailwind | Web UI for users, operators and the client |
+| [`simulator/`](simulator) | Spring Boot 4 · Java 21 | Fleet telemetry simulator, publishes to RabbitMQ |
+| RabbitMQ | `rabbitmq:4-management` | Integration interface for telemetry ([contract](docs/telemetry-contract.md)) |
+
+Walking-skeleton slice: **simulator → RabbitMQ → backend telemetry adapter → Postgres → `GET /api/vehicles` → Fleet page**.
+
+## 2. Project team
+
+| Name | Role |
+|---|---|
+| Daniel Duque | Team Coordinator |
+| Guilherme Martins | Product Owner |
+| _Vacant (see note)_ | QA Engineer |
+| Pedro Rocha | DevOps Master |
+
+All members are developers.
+
+> The team was formed with four members, but the fourth has not joined. The teaching staff is
+> reviewing the team composition; the QA Engineer role will be assigned once that is settled.
+
+## 3. Project bookmarks
+
+| Resource | Link |
+|---|---|
+| Jira backlog | [CL project (coastlinetqs.atlassian.net)](https://coastlinetqs.atlassian.net/jira/software/projects/CL/summary) |
+| Xray test plan | _Set up in I2_ |
+| Static analysis (SonarCloud) | _Set up in I2_ |
+| API documentation (Swagger UI) | Local: http://localhost:8080/swagger-ui.html (hosted link from I3) |
+| Observability dashboard | _Planned for I4_ |
+| Deployed application | _Planned for I3_ |
+| Product Specification report | [`docs/`](docs) |
+| QA Manual | [`docs/`](docs) |
+
+## Quick start
+
+Requires Docker.
+
+```bash
+docker compose up --build        # optional: cp .env.example .env to override credentials
+```
+
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:5173 |
+| Backend API | http://localhost:8080/api/vehicles |
+| Swagger UI | http://localhost:8080/swagger-ui.html |
+| Health | http://localhost:8080/actuator/health |
+| RabbitMQ management | http://localhost:15672 (`coastline` / `coastline`) |
+
+> If you ran an older version of the stack, reset volumes once with `docker compose down -v`
+> (the RabbitMQ user and DB schema management changed).
+
+### Running modules locally
+
+```bash
+# backend (needs Postgres + RabbitMQ: docker compose up database rabbitmq)
+cd backend && ./mvnw spring-boot:run
+./mvnw test       # unit tests only
+./mvnw verify     # unit + integration tests (Testcontainers, needs Docker) + coverage
+
+# simulator
+cd simulator && ./mvnw spring-boot:run
+
+# frontend
+cd frontend && npm ci && npm run dev
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [AGENTS.md](AGENTS.md) for AI agent instructions.

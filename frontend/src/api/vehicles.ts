@@ -1,0 +1,25 @@
+import { api } from './client'
+
+export type VehicleType = 'E_BIKE' | 'E_SCOOTER' | 'CARGO_BIKE' | 'ADAPTED_BIKE'
+
+export type VehicleStatus =
+  | 'AVAILABLE'
+  | 'RESERVED'
+  | 'IN_USE'
+  | 'MAINTENANCE'
+  | 'RETIRED'
+
+export interface Vehicle {
+  code: string
+  type: VehicleType
+  status: VehicleStatus
+  batteryLevel: number
+  locked: boolean
+  hubCode: string | null
+  lastTelemetryAt: string | null
+}
+
+export async function getVehicles(): Promise<Vehicle[]> {
+  const { data } = await api.get<Vehicle[]>('/vehicles')
+  return data
+}

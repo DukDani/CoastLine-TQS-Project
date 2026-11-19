@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: coastline-simulator
+  main:
+    web-application-type: none
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:guest}
+    password: ${SPRING_RABBITMQ_PASSWORD:guest}
+
+sim:
+  enabled: ${SIM_ENABLED:true}
+  interval-ms: ${SIM_INTERVAL_MS:2000}
+  exchange: fleet.telemetry
+  # Probability per tick that a vehicle reports a fault (kept low: faulty vehicles go to MAINTENANCE)
+  fault-probability: ${SIM_FAULT_PROBABILITY:0.0005}
+  # Battery drained per tick while unlocked (in use)
+  drain-per-tick: 2
+  # Must match backend seed data (V2__seed_vehicles.sql)
+  vehicles:
+    - code: EB-001
+      hub: HUB-CENTRO
+    - code: EB-002
+      hub: HUB-CENTRO
+    - code: EB-003
+      hub: HUB-PRAIA
+    - code: EB-004
+      hub: HUB-PRAIA
+    - code: ES-001
+      hub: HUB-ESTACAO
+    - code: ES-002
+      hub: HUB-ESTACAO
+    - code: ES-003
+      hub: HUB-CENTRO
+    - code: CB-001
+      hub: HUB-PORTO
+    - code: CB-002
+      hub: HUB-PORTO
+    - code: AB-001
+      hub: HUB-CENTRO
