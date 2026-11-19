@@ -47,7 +47,7 @@ jobs:
         uses: dorny/test-reporter@v1
         with:
           name: backend tests
-          path: backend/target/surefire-reports/*.xml,backend/target/failsafe-reports/*.xml
+          path: backend/target/surefire-reports/TEST-*.xml,backend/target/failsafe-reports/TEST-*.xml
           reporter: java-junit
           fail-on-error: false
 
@@ -57,8 +57,8 @@ jobs:
         with:
           name: backend-test-results
           path: |
-            backend/target/surefire-reports/*.xml
-            backend/target/failsafe-reports/*.xml
+            backend/target/surefire-reports/TEST-*.xml
+            backend/target/failsafe-reports/TEST-*.xml
             backend/target/cucumber-reports/
             backend/target/site/jacoco-merged/
 
@@ -94,8 +94,8 @@ jobs:
         with:
           name: simulator-test-results
           path: |
-            simulator/target/surefire-reports/*.xml
-            simulator/target/failsafe-reports/*.xml
+            simulator/target/surefire-reports/TEST-*.xml
+            simulator/target/failsafe-reports/TEST-*.xml
 
   frontend:
     name: frontend
