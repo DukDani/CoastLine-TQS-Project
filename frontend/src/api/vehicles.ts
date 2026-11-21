@@ -8,6 +8,7 @@ export type VehicleStatus =
   | 'IN_USE'
   | 'MAINTENANCE'
   | 'RETIRED'
+  | 'INACTIVE'
 
 export interface Vehicle {
   code: string
