@@ -1,3 +1,4 @@
+@CL-49 @CL-53
 Feature: Fleet overview reflects telemetry
   As a service operator
   I want to see every vehicle with its live battery level and status
