@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+      XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
     defaults:
       run:
         working-directory: backend
@@ -61,6 +63,39 @@ jobs:
             backend/target/failsafe-reports/TEST-*.xml
             backend/target/cucumber-reports/
             backend/target/site/jacoco-merged/
+
+      # Requirements coverage in Xray (PM5). Only pushes to main create a Test Execution, so PR
+      # runs don't flood Jira. Scenarios are matched to their Tests by the @TEST_CL-xx tags.
+      # Repo variables: XRAY_TEST_PLAN_KEY (current iteration's Test Plan) and, for an
+      # EU-hosted site, XRAY_BASE_URL=https://eu.xray.cloud.getxray.app
+      - name: Import Cucumber results into Xray
+        if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && env.XRAY_CLIENT_ID != '' }}
+        env:
+          XRAY_BASE_URL: ${{ vars.XRAY_BASE_URL }}
+          XRAY_TEST_PLAN_KEY: ${{ vars.XRAY_TEST_PLAN_KEY }}
+        run: |
+          results=target/cucumber-reports/cucumber.json
+          if [ ! -s "$results" ]; then
+            echo "::warning::No Cucumber results at backend/$results; skipping the Xray import."
+            exit 0
+          fi
+          base="${XRAY_BASE_URL:-https://xray.cloud.getxray.app}"
+
+          token=$(jq -n --arg id "$XRAY_CLIENT_ID" --arg secret "$XRAY_CLIENT_SECRET" \
+              '{client_id: $id, client_secret: $secret}' \
+            | curl -sS --fail-with-body -H "Content-Type: application/json" --data @- \
+              "$base/api/v2/authenticate" | tr -d '"')
+          echo "::add-mask::$token"
+
+          jq -n --arg summary "CI run #${GITHUB_RUN_NUMBER} on main (${GITHUB_SHA::7})" \
+                --arg plan "$XRAY_TEST_PLAN_KEY" \
+            '{fields: {project: {key: "CL"}, summary: $summary, issuetype: {name: "Test Execution"}}}
+             + (if $plan == "" then {} else {xrayFields: {testPlanKey: $plan}} end)' > xray-info.json
+
+          curl -sS --fail-with-body -H "Authorization: Bearer $token" \
+            -F "info=@xray-info.json;type=application/json" \
+            -F "results=@$results;type=application/json" \
+            "$base/api/v2/import/execution/cucumber/multipart"
 
   simulator:
     name: simulator
