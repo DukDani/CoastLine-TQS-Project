@@ -8,6 +8,7 @@ Feature: Change a vehicle's state
   # Reserve, unlock and end trip (available to reserved or in use, reserved to in use, in use to available)
   # belong to booking and trips (US3.2, US3.3): operators cannot request them.
 
+  @TEST_CL-66
   Scenario Outline: A valid transition is accepted
     Given vehicle "LC-001" is in state <from>
     When the operator changes vehicle "LC-001" to state <to>
@@ -25,6 +26,7 @@ Feature: Change a vehicle's state
       | INACTIVE    | AVAILABLE   |
       | INACTIVE    | RETIRED     |
 
+  @TEST_CL-64
   Scenario Outline: Any other transition is refused and the vehicle keeps its state
     Given vehicle "LC-001" is in state <from>
     When the operator changes vehicle "LC-001" to state <to>
@@ -47,6 +49,7 @@ Feature: Change a vehicle's state
       | RETIRED     | AVAILABLE   |
       | RETIRED     | MAINTENANCE |
 
+  @TEST_CL-65
   Scenario: An unknown vehicle cannot be changed
     When the operator changes vehicle "LC-404" to state INACTIVE
     Then the change is refused because the vehicle does not exist
