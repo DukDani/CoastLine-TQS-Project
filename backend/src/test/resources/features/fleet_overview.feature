@@ -1,3 +1,4 @@
+@CL-49 @CL-53
 Feature: Fleet overview reflects telemetry
   As a service operator
   I want to see every vehicle with its live battery level and status
@@ -10,11 +11,13 @@ Feature: Fleet overview reflects telemetry
     When the operator opens the fleet overview
     Then the overview lists 10 vehicles
 
+  @BR2
   Scenario: A vehicle with low battery cannot be booked
     When vehicle "ES-003" reports a battery level of 8%
     And the operator opens the fleet overview
     Then vehicle "ES-003" is shown with battery 8% and status "MAINTENANCE"
 
+  @BR2
   Scenario: A vehicle with enough battery stays available
     When vehicle "CB-002" reports a battery level of 55%
     And the operator opens the fleet overview
