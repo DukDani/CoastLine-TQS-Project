@@ -4,7 +4,9 @@ Feature: Change a vehicle's state
   I want to change a vehicle's state (activate, deactivate, maintenance, retire)
   So that only usable vehicles are offered
 
-  # Valid transitions, Product Specification 3.3. "retired" is final.
+  # Operator transitions, Product Specification 3.3. "retired" is final.
+  # Reserve, unlock and end trip (available to reserved or in use, reserved to in use, in use to available)
+  # belong to booking and trips (US3.2, US3.3): operators cannot request them.
 
   Scenario Outline: A valid transition is accepted
     Given vehicle "LC-001" is in state <from>
@@ -14,13 +16,9 @@ Feature: Change a vehicle's state
 
     Examples:
       | from        | to          |
-      | AVAILABLE   | RESERVED    |
-      | AVAILABLE   | IN_USE      |
       | AVAILABLE   | MAINTENANCE |
       | AVAILABLE   | INACTIVE    |
-      | RESERVED    | IN_USE      |
       | RESERVED    | AVAILABLE   |
-      | IN_USE      | AVAILABLE   |
       | IN_USE      | MAINTENANCE |
       | MAINTENANCE | AVAILABLE   |
       | MAINTENANCE | RETIRED     |
@@ -35,6 +33,10 @@ Feature: Change a vehicle's state
 
     Examples:
       | from        | to          |
+      | AVAILABLE   | RESERVED    |
+      | AVAILABLE   | IN_USE      |
+      | RESERVED    | IN_USE      |
+      | IN_USE      | AVAILABLE   |
       | IN_USE      | RETIRED     |
       | IN_USE      | INACTIVE    |
       | AVAILABLE   | RETIRED     |
