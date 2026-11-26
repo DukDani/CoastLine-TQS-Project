@@ -9,7 +9,7 @@
 5. CI must be green (build, tests, SonarCloud quality gate). At least **one other member approves**.
 6. Squash-merge. Delete the branch.
 
-`main` is protected: no direct pushes, merges only through PRs with passing checks.
+`main` is not protected on GitHub (private repository on the free plan). By team agreement nobody pushes to it directly: merges happen only through PRs with passing checks and one approval.
 
 ## Code style (summary)
 
