@@ -78,7 +78,7 @@ CL-14.
 | Rule | Subject | Story | Planned level | Status (this iteration) |
 |-----|----------------------|----------|----------------|--------------------------------|
 | BR1 | Minimum age 16 | US1.1 | Unit, Gherkin | Planned (I2) |
-| BR2 | Minimum battery 15 % | US3.1, US7.1 | Unit, Gherkin | Unit covered (`TelemetryServiceTest`, 14 % and 15 %); Gherkin tag added in CL-43 |
+| BR2 | Minimum battery 15 % | US3.1, US7.1 | Unit, Gherkin, adapter integration | Unit covers 14 %/15 % and in-use behavior; US7.1 Gherkin covers fault and in-use cases; AMQP integration covers low battery, fault, and in-use behavior |
 | BR3 | Zone and hub capacity | US3.3, US4.1 | Unit, Gherkin | Planned (I2) |
 | BR4 | Trips end within 30 m of a hub | US3.3 | Unit, Gherkin | Planned (I2) |
 | BR5 | Maximum duration, overtime | US2.2, US4.2 | Unit | Planned (I3) |
@@ -226,7 +226,7 @@ deployment view of the Product Specification.
 | Integration | Adapters and persistence against real PostgreSQL and RabbitMQ (Testcontainers, Awaitility) | `*IT.java` | `./mvnw verify`, CI |
 | Acceptance (BDD) | Whole backend through the REST API, scenarios in Gherkin (Cucumber) | `src/test/resources/features/*.feature`, steps in `pt.ua.coastline.bdd` | `./mvnw verify`, CI |
 | End to end | Browser against the running stack (Playwright or Selenium) | From I4 | Separate workflow |
-| Performance | k6 against the SLOs of the Product Specification (4.2) | From I4 | Separate workflow |
+| Performance | Named k6 scenarios and thresholds committed in Product Specification 4.2 | Executed from I4 | Separate workflow |
 
 ## Principles
 
@@ -238,6 +238,10 @@ deployment view of the Product Specification.
   tests do not depend on execution order (finding F2).
 - **Determinism.** Time and randomness are injected (an `Instant` in the telemetry reading, a fixed random in the
   simulator tests); tests do not sleep, they wait with Awaitility.
+- **SLO metrics.** `http.server.requests` exposes booking latency and response status, with a Prometheus
+  histogram for the p95 and 5xx-rate checks. The AMQP adapter records `coastline.telemetry.lag` in seconds
+  from message timestamp to completed vehicle-state update, also with a Prometheus histogram. Both are
+  exposed at `/actuator/prometheus` for US8.1 and the SLO checks.
 - **No weakened tests.** A test is never disabled, skipped or deleted to make a build pass; `@Disabled` needs a
   linked Jira issue.
 - **Synthetic data.** Fictional hubs and vehicle codes only.
@@ -248,7 +252,7 @@ Xray in Jira holds one test plan per iteration. Each Gherkin scenario and test i
 its business rule by tag. CI uploads the JUnit and Cucumber XML files as an artifact in every run; they are
 imported into Xray against the iteration's test plan, and the test execution is attached to the sprint review.
 Coverage comes from JaCoCo and SonarCloud. The service-level objectives (Product Specification 4.2) are
-defined by the end of I2 and each one is paired with the k6 test that verifies it.
+committed in I2 and each one names its k6 scenario and threshold; executable load tests are planned for I4.
 
 # Use of AI
 

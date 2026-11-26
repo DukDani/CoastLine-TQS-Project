@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import io.cucumber.java.After;
+import java.util.ArrayList;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -13,8 +15,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.client.RestClient;
 import pt.ua.coastline.telemetry.domain.TelemetryHandler;
 import pt.ua.coastline.telemetry.domain.TelemetryReading;
+import pt.ua.coastline.vehicle.Vehicle;
 import pt.ua.coastline.vehicle.VehicleDto;
 import pt.ua.coastline.vehicle.VehicleRepository;
+import pt.ua.coastline.vehicle.VehicleStatus;
+import pt.ua.coastline.vehicle.VehicleType;
 
 public class FleetSteps {
 
@@ -28,6 +33,13 @@ public class FleetSteps {
     private int port;
 
     private List<VehicleDto> fleet;
+    private final List<String> createdCodes = new ArrayList<>();
+
+    @After
+    public void removeCreatedVehicles() {
+        createdCodes.forEach(code -> repository.findByCode(code).ifPresent(repository::delete));
+        createdCodes.clear();
+    }
 
     @Given("the fleet has {int} registered vehicles")
     public void theFleetHasRegisteredVehicles(int count) {
@@ -37,6 +49,25 @@ public class FleetSteps {
     @When("vehicle {string} reports a battery level of {int}%")
     public void vehicleReportsBatteryLevel(String code, int battery) {
         telemetryHandler.handle(new TelemetryReading(code, Instant.now(), battery, true, null, null, null, null));
+    }
+
+    @Given("vehicle {string} is registered with status {string}")
+    public void vehicleIsRegisteredWithStatus(String code, String status) {
+        Vehicle vehicle = new Vehicle(code, VehicleType.E_BIKE, "HUB-TESTE");
+        vehicle.setStatus(VehicleStatus.valueOf(status));
+        repository.save(vehicle);
+        createdCodes.add(code);
+    }
+
+    @When("vehicle {string} reports a fault {string}")
+    public void vehicleReportsFault(String code, String fault) {
+        telemetryHandler.handle(new TelemetryReading(code, Instant.now(), 90, true, null, null, null, fault));
+    }
+
+    @Then("vehicle {string} has status {string}")
+    public void vehicleHasStatus(String code, String status) {
+        assertThat(repository.findByCode(code)).isPresent()
+                .get().extracting(vehicle -> vehicle.getStatus().name()).isEqualTo(status);
     }
 
     @When("the operator opens the fleet overview")

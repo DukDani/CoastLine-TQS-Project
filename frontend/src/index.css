@@ -1,5 +1,19 @@
 @import "tailwindcss";
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply m-0 min-w-[320px] bg-[#f5f7fb] text-slate-900 antialiased;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+::selection {
+  @apply bg-sky-200 text-slate-900;
 }
