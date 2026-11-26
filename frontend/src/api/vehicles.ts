@@ -24,3 +24,8 @@ export async function getVehicles(): Promise<Vehicle[]> {
   const { data } = await api.get<Vehicle[]>('/vehicles')
   return data
 }
+
+export async function updateVehicleStatus(code: string, status: VehicleStatus): Promise<Vehicle> {
+  const { data } = await api.put<Vehicle>(`/vehicles/${encodeURIComponent(code)}/status`, { status })
+  return data
+}

@@ -22,3 +22,15 @@ Feature: Fleet overview reflects telemetry
     When vehicle "CB-002" reports a battery level of 55%
     And the operator opens the fleet overview
     Then vehicle "CB-002" is shown with battery 55% and status "AVAILABLE"
+
+  @BR2
+  Scenario: A reported fault sends an available vehicle to maintenance
+    Given vehicle "US71-FAULT" is registered with status "AVAILABLE"
+    When vehicle "US71-FAULT" reports a fault "BRAKE_FAILURE"
+    Then vehicle "US71-FAULT" has status "MAINTENANCE"
+
+  @BR2
+  Scenario: Low battery does not interrupt a vehicle in use
+    Given vehicle "US71-INUSE" is registered with status "IN_USE"
+    When vehicle "US71-INUSE" reports a battery level of 8%
+    Then vehicle "US71-INUSE" has status "IN_USE"

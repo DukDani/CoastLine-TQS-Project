@@ -44,3 +44,13 @@ write a new adapter under `backend/.../telemetry/adapter/` that calls `Telemetry
 - An `AVAILABLE` vehicle with `batteryLevel` below the threshold (`coastline.telemetry.low-battery-threshold`,
   default 15) or reporting a `fault` becomes `MAINTENANCE`, so it can no longer be booked.
 - Vehicles `IN_USE` are not interrupted by low battery.
+- An `AVAILABLE` vehicle reporting a non-empty `fault` also becomes `MAINTENANCE`; a vehicle in use remains
+  `IN_USE` while telemetry is applied.
+
+## Observability
+
+The backend records the age of each non-future telemetry reading after the `TelemetryHandler` completes the
+vehicle-state update as the Micrometer timer `coastline.telemetry.lag` (seconds), with a Prometheus histogram
+for percentile queries. It is exposed through the Prometheus actuator endpoint and can be used to evaluate
+SLO2. Readings with no timestamp or a future timestamp are excluded from the lag measurement; the contract
+requires a timestamp, and future values cannot represent a meaningful lag.
