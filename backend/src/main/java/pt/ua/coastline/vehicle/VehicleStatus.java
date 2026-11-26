@@ -22,4 +22,18 @@ public enum VehicleStatus {
             case RETIRED -> false;
         };
     }
+
+    /**
+     * Transitions an operator may request: the BR13 lifecycle without the ones that belong to booking and
+     * trips (available to reserved or in use, reserved to in use, in use to available).
+     */
+    public boolean canOperatorTransitionTo(VehicleStatus target) {
+        return canTransitionTo(target) && !isBookingOrTripTransition(target);
+    }
+
+    private boolean isBookingOrTripTransition(VehicleStatus target) {
+        return (this == AVAILABLE && (target == RESERVED || target == IN_USE))
+                || (this == RESERVED && target == IN_USE)
+                || (this == IN_USE && target == AVAILABLE);
+    }
 }

@@ -15,7 +15,7 @@ public class VehicleLifecycleController {
 
     private final VehicleLifecycleService service;
 
-    /** Changes the vehicle's state. 404 if the vehicle does not exist, 409 if the transition is not allowed (BR13). */
+    /** Operator action. 404 if the vehicle does not exist, 409 if the transition is not allowed (BR13, booking and trip transitions excluded). */
     @PutMapping("/{code}/status")
     public VehicleDto changeStatus(
             @PathVariable("code") String code,

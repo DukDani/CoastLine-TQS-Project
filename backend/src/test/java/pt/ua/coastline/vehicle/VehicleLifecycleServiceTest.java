@@ -57,6 +57,15 @@ class VehicleLifecycleServiceTest {
     }
 
     @Test
+    void refusesBookingTransitionsThatAreValidInTheLifecycle() {
+        when(repository.findByCode("EB-001")).thenReturn(Optional.of(vehicle));
+
+        assertThatThrownBy(() -> service.changeStatus("EB-001", VehicleStatus.RESERVED))
+                .isInstanceOf(InvalidStatusTransitionException.class);
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+    }
+
+    @Test
     void unknownVehicleIsNotFound() {
         when(repository.findByCode("EB-404")).thenReturn(Optional.empty());
 
