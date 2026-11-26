@@ -100,7 +100,7 @@ are tested on both sides of the boundary.
 The rules for contributors are in `CONTRIBUTING.md`; this manual summarises them.
 
 - **Branches and commits.** One branch per Jira issue, named `<JIRA-KEY>-short-description`, created from
-  `main`. Commit messages start with the key. `main` is protected: no direct pushes.
+  `main`. Commit messages start with the key. `main` is not protected on GitHub: branch protection is not available for a private repository on the free plan, and the only alternative, making the repository public, was decided against for now (it can be revisited if all members agree). The rule is kept by team agreement: nobody pushes to `main`, and every change goes through a pull request with green checks and one approval.
 - **Code style.** Java 21 and Spring Boot conventions, four-space indent, constructor injection, records
   for DTOs, one package per business module with adapters under `*.adapter.*`. TypeScript in strict mode with a
   clean `npm run lint`.
@@ -143,11 +143,9 @@ I1 baseline (`main` at the walking skeleton and the I1 report), are below. All t
 - **Frontend.** `npm run lint` (`oxlint`) and `npm run build`, which also type-checks with `tsc`.
 - **Coverage.** JaCoCo produces a report for unit tests and a merged report that includes the integration
   tests; both are uploaded as CI artifacts.
-- **Policy.** A pull request is not merged while a check is red. Quality-gate failures are fixed, not
+- **Policy.** A pull request is not merged while a check is red. Since `main` is not protected (section 3.1), GitHub does not enforce this: the author does not merge a red pull request, and the reviewer confirms that all checks and the quality gate are green before approving. Quality-gate failures are fixed, not
   suppressed: no `@SuppressWarnings`, `// NOSONAR` or excluded files without a Jira issue that explains why.
-- **To verify in the repository settings.** The Sonar step only runs when the `SONAR_TOKEN` secret exists, and
-  the "checks must pass" rule only blocks merges if the CI jobs are marked as required on `main`. Both should be
-  confirmed by the DevOps Master and the result noted here.
+- **Limits.** The Sonar step only runs when the `SONAR_TOKEN` secret exists, so the DevOps Master confirms that it is set. Required status checks need branch protection, so the quality gate cannot block merges automatically: the I2 goal of a gate that blocks merges (Product Specification 2.3) is enforced by the team rule above, not by GitHub. If the repository becomes public, protection with required checks is enabled.
 
 ## Security
 
