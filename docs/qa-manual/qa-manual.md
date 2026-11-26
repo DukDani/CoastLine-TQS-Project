@@ -27,8 +27,10 @@ are matched with the course checklist.
 | T1 | Acceptance tests in Gherkin | Core stories have Gherkin scenarios, run by Cucumber in the integration phase | `backend/src/test/resources/features/`, `backend/src/test/java/pt/ua/coastline/bdd/` |
 | to map | Unit vs integration separation | `*Test` runs in Surefire, `*IT` in Failsafe; unit tests need no Docker | `CONTRIBUTING.md` (Tests), `backend/pom.xml` |
 | to map | Realistic integration tests | Testcontainers start PostgreSQL and RabbitMQ; no mocks of the database | `TestcontainersConfiguration.java`, `TelemetryAmqpIT.java`, `VehicleRepositoryIT.java` |
-| to map | Continuous integration | Build, tests, coverage and image build on every push and every pull request | `.github/workflows/ci.yml` |
-| to map | Static analysis and quality gate | SonarCloud analysis with a gate on new code; `oxlint` and `tsc` for the frontend | `ci.yml` (steps *SonarCloud*, *npm run lint*, *npm run build*) |
+| D1 | Feature branches and merge by pull request (**partial**) | One branch per Jira issue; changes reach `main` only through pull requests with one approval, by team rule. `main` is not protected on GitHub (private repository on the free plan; team decision) | `CONTRIBUTING.md`, section 3.1 |
+| D2 | Continuous integration | Build, tests, coverage, quality gate and image build on every push and every pull request; failed runs are e-mailed to their author; CI badge in the README | `.github/workflows/ci.yml`, `README.md`, section 4.2 |
+| Q1 | Static analysis and coverage dashboard | SonarCloud analyses the backend and the simulator with JaCoCo coverage; `oxlint` and `tsc` for the frontend | SonarCloud dashboards ([backend](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-backend), [simulator](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-simulator)), `ci.yml` |
+| Q2 | Quality gate on new code that blocks the merge (**partial**) | The "Sonar way" gate on new code turns the CI check red when it fails. GitHub does not block the merge because `main` is not protected; the team rule is that no pull request is merged with a red check | Section "Static analysis and quality gate" |
 | to map | Coverage | JaCoCo, unit and integration data merged into one report | `backend/pom.xml`, CI artifact `backend-test-results` |
 | to map | Dependency hygiene | Dependabot for Maven, npm, Docker and GitHub Actions | `.github/dependabot.yml` |
 | to map | Peer code review | Pull request template, at least one other approval, squash merge | `.github/pull_request_template.md`, `CONTRIBUTING.md` |
@@ -137,15 +139,29 @@ I1 baseline (`main` at the walking skeleton and the I1 report), are below. All t
 ## Static analysis and quality gate
 
 - **SonarCloud** analyses the backend and the simulator in CI and waits for the quality gate
-  (`-Dsonar.qualitygate.wait=true`). The gate applies to *new code*. Unless the team changes it, it is the
-  default "Sonar way" gate (coverage on new code of at least 80 %, duplicated lines at most 3 %, ratings A
-  for reliability, security and maintainability, all security hotspots reviewed).
+  (`-Dsonar.qualitygate.wait=true`); a failed gate fails the `backend` or `simulator` job. The projects are
+  in the SonarCloud organization `coastline-tqs`: [backend](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-backend)
+  and [simulator](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-simulator). They are
+  private, so only members of the organization can open them.
+- **Gate.** The default "Sonar way" gate, applied to new code: coverage of at least 80 %, duplicated lines at
+  most 3 %, ratings A for reliability, security and maintainability, and all security hotspots reviewed.
+  The thresholds fit the team's rules. 80 % coverage matches the Definition of Done, where new business
+  logic comes with unit tests, and leaves room for configuration and wiring code. At most 3 % duplication
+  keeps copied code out of the modules. Ratings A for reliability and security mean no new bug or
+  vulnerability reaches `main`, and A for maintainability keeps the technical debt of new code low. Reviewing every hotspot makes a person look at each security-sensitive line before it is
+  merged.
+- **New code** is defined as *Previous version*: everything changed since the version in the POMs last
+  changed, which so far means everything since the first analysis on 2026-11-20. The team tried "number of
+  days" first, but SonarCloud could not compute new code on a project's first analysis, so the gate failed.
+  Pull requests are always judged on their own changes, whatever this setting is.
 - **Frontend.** `npm run lint` (`oxlint`) and `npm run build`, which also type-checks with `tsc`.
 - **Coverage.** JaCoCo produces a report for unit tests and a merged report that includes the integration
   tests; both are uploaded as CI artifacts.
 - **Policy.** A pull request is not merged while a check is red. Since `main` is not protected (section 3.1), GitHub does not enforce this: the author does not merge a red pull request, and the reviewer confirms that all checks and the quality gate are green before approving. Quality-gate failures are fixed, not
   suppressed: no `@SuppressWarnings`, `// NOSONAR` or excluded files without a Jira issue that explains why.
-- **Limits.** The Sonar step only runs when the `SONAR_TOKEN` secret exists, so the DevOps Master confirms that it is set. Required status checks need branch protection, so the quality gate cannot block merges automatically: the I2 goal of a gate that blocks merges (Product Specification 2.3) is enforced by the team rule above, not by GitHub. If the repository becomes public, protection with required checks is enabled.
+- **Limits.** The Sonar step only runs when the `SONAR_TOKEN` secret exists. It is set for GitHub Actions and
+  for Dependabot, so the gate also runs on Dependabot's pull requests; the DevOps Master renews the token
+  before it expires. Required status checks need branch protection, so the quality gate cannot block merges automatically: the I2 goal of a gate that blocks merges (Product Specification 2.3) is enforced by the team rule above, not by GitHub. If the repository becomes public, protection with required checks is enabled.
 
 ## Security
 
@@ -159,8 +175,8 @@ I1 baseline (`main` at the walking skeleton and the I1 report), are below. All t
 - **Access control.** Roles (tourist, operator, technician, municipality manager, admin) arrive with US1.2.
   From then on, every endpoint has at least one test that checks it refuses a user without the right role.
 - **Data and AI.** Only synthetic data in tests and in prompts sent to AI tools (section 6.1).
-- **Open items.** Threat analysis and any further checks decided in CL-13 are added here when that task is
-  closed.
+- **Open items.** CL-13 added no security checks beyond the SonarCloud gate and Dependabot. A threat analysis
+  is still open.
 
 # Development process
 
@@ -191,6 +207,10 @@ A new run on the same branch cancels the previous one.
 | `simulator` | Same steps for the fleet simulator | JUnit XML |
 | `frontend` | Node 22, `npm ci`, `npm run lint`, `npm run build` | Build result |
 | `docker` | `docker compose build` of all images, after the three jobs above pass | Proof that every image builds |
+
+**When a run fails**, GitHub e-mails the person who pushed or opened the pull request (GitHub's default
+notification settings; every member keeps *Actions* notifications on). The failed job and step are also
+shown on the pull request. The README shows the CI badge for `main`.
 
 Continuous deployment to the team environment is planned for I3 and will be described here and in the
 deployment view of the Product Specification.
