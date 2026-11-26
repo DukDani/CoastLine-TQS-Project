@@ -9,6 +9,7 @@ const statusStyle: Record<VehicleStatus, string> = {
   IN_USE: 'bg-indigo-100 text-indigo-800',
   MAINTENANCE: 'bg-amber-100 text-amber-800',
   RETIRED: 'bg-slate-200 text-slate-700',
+  INACTIVE: 'bg-zinc-100 text-zinc-600',
 }
 
 function batteryColor(level: number): string {
