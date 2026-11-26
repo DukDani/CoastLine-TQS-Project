@@ -49,7 +49,7 @@ All members are developers.
 |---|---|
 | Jira backlog | [CL project (coastlinetqs.atlassian.net)](https://coastlinetqs.atlassian.net/jira/software/projects/CL/summary) |
 | Xray test plan | _Set up in I2_ |
-| Static analysis (SonarCloud) | _Set up in I2_ |
+| Static analysis (SonarCloud) | [backend](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-backend) · [simulator](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-simulator) (private projects: members of the `coastline-tqs` organization) |
 | API documentation (Swagger UI) | Local: http://localhost:8080/swagger-ui.html (hosted link from I3) |
 | Observability dashboard | _Planned for I4_ |
 | Deployed application | _Planned for I3_ |
