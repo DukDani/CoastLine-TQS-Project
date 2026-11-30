@@ -1,0 +1,136 @@
+package pt.ua.coastline.bdd;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.cucumber.java.After;
+import io.cucumber.java.en.Given;
+import io.cucumber.java.en.Then;
+import io.cucumber.java.en.When;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.web.client.RestClient;
+import pt.ua.coastline.hub.Hub;
+import pt.ua.coastline.hub.HubRepository;
+import pt.ua.coastline.vehicle.HubFleetStatusDto;
+import pt.ua.coastline.vehicle.VehicleRepository;
+import pt.ua.coastline.vehicle.VehicleStatus;
+
+/**
+ * Steps for hub_vehicle_registration.feature (CL-49). Hubs and vehicles created by a scenario are removed after it.
+ * Vehicles created through "hub ... has these vehicles" are removed by AvailabilitySteps.
+ */
+public class RegistrationSteps {
+
+    @Autowired
+    private HubRepository hubRepository;
+
+    @Autowired
+    private VehicleRepository vehicleRepository;
+
+    @Value("${local.server.port}")
+    private int port;
+
+    private final List<String> createdHubCodes = new ArrayList<>();
+    private final List<String> createdVehicleCodes = new ArrayList<>();
+    private int httpStatus;
+    private List<HubFleetStatusDto> fleetStatus;
+
+    @After
+    public void removeCreatedData() {
+        createdVehicleCodes.forEach(code -> vehicleRepository.findByCode(code).ifPresent(vehicleRepository::delete));
+        createdHubCodes.forEach(code -> hubRepository.findByCode(code).ifPresent(hubRepository::delete));
+        createdVehicleCodes.clear();
+        createdHubCodes.clear();
+    }
+
+    @Given("hub {string} is registered")
+    public void hubIsRegistered(String code) {
+        hubRepository.save(new Hub(code, "Hub " + code, 40.64, -8.65, 20));
+        createdHubCodes.add(code);
+    }
+
+    @When("the operator registers hub {string} named {string} at position {double}, {double} with capacity {int}")
+    public void theOperatorRegistersHub(String code, String name, double latitude, double longitude, int capacity) {
+        httpStatus = post("/api/hubs", "{\"code\":\"" + code + "\",\"name\":\"" + name + "\",\"latitude\":" + latitude
+                + ",\"longitude\":" + longitude + ",\"capacity\":" + capacity + "}");
+        if (httpStatus == 201) {
+            createdHubCodes.add(code);
+        }
+    }
+
+    @When("the operator registers vehicle {string} of type {string} at hub {string}")
+    public void theOperatorRegistersVehicle(String code, String type, String hub) {
+        httpStatus = post("/api/vehicles",
+                "{\"code\":\"" + code + "\",\"type\":\"" + type + "\",\"hubCode\":\"" + hub + "\"}");
+        if (httpStatus == 201) {
+            createdVehicleCodes.add(code);
+        }
+    }
+
+    @When("the operator opens the fleet status")
+    public void theOperatorOpensTheFleetStatus() {
+        HubFleetStatusDto[] body = RestClient.create("http://localhost:" + port)
+                .get()
+                .uri("/api/fleet/status")
+                .retrieve()
+                .body(HubFleetStatusDto[].class);
+        fleetStatus = Arrays.asList(body);
+    }
+
+    @Then("the registration is accepted")
+    public void theRegistrationIsAccepted() {
+        assertThat(httpStatus).isEqualTo(201);
+    }
+
+    @Then("the registration is refused because the code already exists")
+    public void theRegistrationIsRefusedBecauseTheCodeAlreadyExists() {
+        assertThat(httpStatus).isEqualTo(409);
+    }
+
+    @Then("the registration is refused because the hub does not exist")
+    public void theRegistrationIsRefusedBecauseTheHubDoesNotExist() {
+        assertThat(httpStatus).isEqualTo(400);
+    }
+
+    @Then("hub {string} is stored with capacity {int}")
+    public void hubIsStoredWithCapacity(String code, int capacity) {
+        assertThat(hubRepository.findByCode(code))
+                .hasValueSatisfying(hub -> assertThat(hub.getCapacity()).isEqualTo(capacity));
+    }
+
+    @Then("vehicle {string} is registered with state {word}")
+    public void vehicleIsRegisteredWithState(String code, String state) {
+        assertThat(vehicleRepository.findByCode(code))
+                .hasValueSatisfying(vehicle -> assertThat(vehicle.getStatus().name()).isEqualTo(state));
+    }
+
+    @Then("vehicle {string} is not stored")
+    public void vehicleIsNotStored(String code) {
+        assertThat(vehicleRepository.findByCode(code)).isEmpty();
+    }
+
+    @Then("the fleet status of hub {string} is")
+    public void theFleetStatusOfHubIs(String code, List<Map<String, String>> rows) {
+        HubFleetStatusDto hub = fleetStatus.stream()
+                .filter(status -> status.code().equals(code))
+                .findFirst()
+                .orElseThrow();
+        rows.forEach(row -> assertThat(hub.vehicles().get(VehicleStatus.valueOf(row.get("state"))))
+                .as("vehicles %s at %s", row.get("state"), code)
+                .isEqualTo(Integer.parseInt(row.get("vehicles"))));
+    }
+
+    private int post(String uri, String json) {
+        return RestClient.create("http://localhost:" + port)
+                .post()
+                .uri(uri)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(json)
+                .exchange((request, response) -> response.getStatusCode().value());
+    }
+}
