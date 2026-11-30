@@ -2,25 +2,29 @@ name: PR rules
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened, ready_for_review]
+    types: [opened, edited, synchronize, reopened, ready_for_review, review_requested, review_request_removed]
     branches: [main]
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   pr-conventions:
     name: pr-conventions
     runs-on: ubuntu-latest
-    # Dependabot PRs have no Jira key by nature
     if: ${{ github.actor != 'dependabot[bot]' && github.event.pull_request.draft == false }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Check branch, title, template and commits
+      - name: Check branch, title, template, commits and reviewer
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
           BRANCH: ${{ github.head_ref }}
           TITLE: ${{ github.event.pull_request.title }}
           BODY: ${{ github.event.pull_request.body }}
@@ -53,5 +57,18 @@ jobs:
           while IFS= read -r subject; do
             [[ "$subject" =~ $commit_re ]] || err "Commit does not start with the Jira key: $subject"
           done < <(git log --no-merges --format=%s "$BASE_SHA..$HEAD_SHA")
+
+          participants=$( { echo "$AUTHOR"
+            gh api "repos/$REPO/pulls/$PR/commits" --paginate \
+              --jq '.[] | (.author.login // empty), (.committer.login // empty)'; } | sort -u )
+          reviewers=$( { gh api "repos/$REPO/pulls/$PR" --jq '.requested_reviewers[].login'
+            gh api "repos/$REPO/pulls/$PR/reviews" --paginate \
+              --jq '.[] | select(.state != "PENDING") | .user.login'; } | sort -u )
+          independent=$(comm -23 <(echo "$reviewers") <(echo "$participants") | grep -v -e '^$' -e '\[bot\]$' || true)
+          if [[ -z "$independent" ]]; then
+            err "PR needs a Reviewer who did not take part in it: add one in the 'Reviewers' box (not the author or a commit author)."
+          else
+            echo "Independent reviewer(s): $(echo $independent)"
+          fi
 
           exit $fail
