@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Nobody commits directly on main: work happens on a branch and goes through a pull request.
+branch=$(git symbolic-ref --short -q HEAD || true)
+
+if [[ "$branch" == "main" ]]; then
+  echo "ERROR: do not commit directly on main." >&2
+  echo "  Example: Create a branch first: git switch -c CL-12-short-description" >&2
+  exit 1
+fi

@@ -1,0 +1,57 @@
+name: PR rules
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-conventions:
+    name: pr-conventions
+    runs-on: ubuntu-latest
+    # Dependabot PRs have no Jira key by nature
+    if: ${{ github.actor != 'dependabot[bot]' && github.event.pull_request.draft == false }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check branch, title, template and commits
+        env:
+          BRANCH: ${{ github.head_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          fail=0
+          err() { echo "::error::$1"; fail=1; }
+
+          branch_re='^CL-[0-9]+-[a-z0-9][a-z0-9-]*$'
+          title_re='^CL-[0-9]+: .+'
+          commit_re='^(CL-[0-9]+: .+|Revert .+)'
+
+          [[ "$BRANCH" =~ $branch_re ]] || err "Branch '$BRANCH' must be named <JIRA-KEY>-short-description (e.g. CL-12-book-vehicle)."
+          [[ "$TITLE" =~ $title_re ]]   || err "PR title must start with the Jira key (e.g. 'CL-12: Book a vehicle'). Got: $TITLE"
+
+          body=$(printf '%s' "$BODY" | tr -d '\r')
+          grep -Eq '^Jira: CL-[0-9]+' <<<"$body" \
+            || err "PR body: fill in the 'Jira: CL-<n>' line of the template."
+          grep -Eq '^- \[[xX]\] (No AI used|AI assisted)' <<<"$body" \
+            || err "PR body: tick 'No AI used' or 'AI assisted' in the AI usage section."
+
+          dod=$(printf '%s\n' "$body" | awk '/^## Definition of Done/{f=1;next} /^## /{f=0} f')
+          if [[ -z "$dod" ]]; then
+            err "PR body: the 'Definition of Done' section of the template is missing."
+          elif grep -qF -- '- [ ]' <<<"$dod"; then
+            err "PR body: every item of the Definition of Done must be ticked (or removed with a reason)."
+          fi
+
+          while IFS= read -r subject; do
+            [[ "$subject" =~ $commit_re ]] || err "Commit does not start with the Jira key: $subject"
+          done < <(git log --no-merges --format=%s "$BASE_SHA..$HEAD_SHA")
+
+          exit $fail
