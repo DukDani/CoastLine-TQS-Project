@@ -1,0 +1,36 @@
+# Production override for the deployment VM (CL-17). Used by the CI deploy job:
+#   docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml \
+#     --env-file ~/coastline/.env up -d --build --wait
+# Secrets come from the .env file on the VM, never from the repo.
+# Only the web UI is published; it proxies /api and Swagger UI to the backend.
+# Needs Docker Compose 2.24+ (!reset / !override).
+
+services:
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    environment: !reset {}
+    volumes: !reset []
+    ports: !override
+      - "${FRONTEND_PORT:-80}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backend:
+    ports: !reset []
+    restart: unless-stopped
+
+  simulator:
+    restart: unless-stopped
+
+  database:
+    ports: !reset []
+    restart: unless-stopped
+
+  rabbitmq:
+    ports: !reset []
+    restart: unless-stopped
