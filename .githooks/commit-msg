@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Every commit message starts with the Jira key: "Example: CL-12: short imperative summary".
+first_line=$(head -n 1 "$1")
+first_line=${first_line%$'\r'}
+
+case "$first_line" in
+  Merge\ *|Revert\ *|fixup!\ *|squash!\ *|amend!\ *) exit 0 ;;
+esac
+
+pattern='^CL-[0-9]+: .+'
+if [[ ! "$first_line" =~ $pattern ]]; then
+  echo "ERROR: the commit message must start with the Jira key." >&2
+  echo "  Example: CL-12: short imperative summary" >&2
+  echo "  Got:      $first_line" >&2
+  exit 1
+fi

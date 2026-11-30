@@ -1,0 +1,54 @@
+name: Main guard
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+
+jobs:
+  verify-merge:
+    name: verify-merge
+    runs-on: ubuntu-latest
+    steps:
+      - name: Commit came from a PR approved by someone who did not take part in it, with green checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].number // empty')
+          if [[ -z "$pr" ]]; then
+            echo "::error::Commit $SHA reached main without a pull request."
+            exit 1
+          fi
+
+          author=$(gh api "repos/$REPO/pulls/$pr" --jq .user.login)
+          head_sha=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)
+          fail=0
+
+          participants=$( { echo "$author"
+            gh api "repos/$REPO/pulls/$pr/commits" --paginate \
+              --jq '.[] | (.author.login // empty), (.committer.login // empty)'; } | sort -u )
+          approvers=$(gh api "repos/$REPO/pulls/$pr/reviews" --paginate \
+            --jq '.[] | select(.state == "APPROVED") | .user.login' | sort -u)
+          independent=$(comm -23 <(echo "$approvers") <(echo "$participants") | grep -v -e '^$' -e '\[bot\]$' || true)
+          if [[ -z "$independent" ]]; then
+            echo "::error::PR #$pr was merged without an approval from a reviewer who did not take part in it."
+            fail=1
+          fi
+
+          bad=$(gh api "repos/$REPO/commits/$head_sha/check-runs" --paginate \
+            --jq '.check_runs[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | "\(.name): \(.conclusion // "not finished")"')
+          if [[ -n "$bad" ]]; then
+            echo "::error::PR #$pr was merged with checks that were not green:"
+            echo "$bad"
+            fail=1
+          fi
+
+          exit $fail
