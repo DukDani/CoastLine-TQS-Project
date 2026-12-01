@@ -50,9 +50,9 @@ All members are developers.
 | Jira backlog | [CL project (coastlinetqs.atlassian.net)](https://coastlinetqs.atlassian.net/jira/software/projects/CL/summary) |
 | Xray test plan | _Set up in I2_ |
 | Static analysis (SonarCloud) | [backend](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-backend) · [simulator](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-simulator) (private projects: members of the `coastline-tqs` organization) |
-| API documentation (Swagger UI) | Local: http://localhost:8080/swagger-ui.html (hosted link from I3) |
+| API documentation (Swagger UI) | Deployed: http://deti-tqs-17.ua.pt/swagger-ui.html · Local: http://localhost:8080/swagger-ui.html |
 | Observability dashboard | _Planned for I4_ |
-| Deployed application | _Planned for I3_ |
+| Deployed application | http://deti-tqs-17.ua.pt (UA network or VPN) |
 | Product Specification report | [`docs/`](docs) |
 | QA Manual | [`docs/`](docs) |
 
@@ -89,5 +89,20 @@ cd simulator && ./mvnw spring-boot:run
 # frontend
 cd frontend && npm ci && npm run dev
 ```
+
+## Deployment
+
+Every push to `main` that passes CI is deployed to the department VM `deti-tqs-17.ua.pt` by the
+`deploy` job in [`ci.yml`](.github/workflows/ci.yml). The job runs on a self-hosted GitHub Actions
+runner installed on the VM (label `deti-vm`), since GitHub-hosted runners cannot reach the
+university network. It runs:
+
+```bash
+docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml   --env-file ~/coastline/.env up -d --build --remove-orphans --wait
+```
+
+[`docker-compose.prod.yml`](docker-compose.prod.yml) serves the built web UI with nginx on port
+`${FRONTEND_PORT:-80}` and proxies `/api` and Swagger UI to the backend; the database, RabbitMQ
+and the backend are not published. Credentials live only in `~/coastline/.env` on the VM.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [AGENTS.md](AGENTS.md) for AI agent instructions.
