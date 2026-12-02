@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import pt.ua.coastline.identity.AppUser;
@@ -56,13 +55,26 @@ public class LifecycleSteps {
 
     @When("the operator changes vehicle {string} to state {word}")
     public void theOperatorChangesVehicleToState(String code, String state) {
+        changeStatus(code, state, operatorToken());
+    }
+
+    /**
+     * Also used by RoleSteps (user_roles.feature, CL-40) with a token from a real login, or none ({@code null}),
+     * so "the change is accepted" checks the same response. Returns the HTTP status.
+     */
+    int changeStatus(String code, String state, String accessToken) {
         httpStatus = RestClient.create("http://localhost:" + port)
                 .put()
                 .uri("/api/vehicles/{code}/status", code)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + operatorToken())
+                .headers(headers -> {
+                    if (accessToken != null) {
+                        headers.setBearerAuth(accessToken);
+                    }
+                })
                 .contentType(MediaType.APPLICATION_JSON)
                 .body("{\"status\":\"" + state + "\"}")
                 .exchange((request, response) -> response.getStatusCode().value());
+        return httpStatus;
     }
 
     /** Who logs in is covered by user_roles.feature (CL-40); here only the role in the token matters. */
