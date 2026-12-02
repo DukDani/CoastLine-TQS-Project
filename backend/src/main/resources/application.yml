@@ -54,3 +54,8 @@ coastline:
     # left empty, a random key is generated at startup (tokens do not survive a restart).
     jwt-secret: ${JWT_SECRET:}
     token-validity: PT1H
+    # US1.2: the first admin account, created at startup if it does not exist yet (password at least 12 characters).
+    # Set both in the VM's .env; left empty, no admin is created. Never commit real values.
+    admin:
+      email: ${ADMIN_EMAIL:}
+      password: ${ADMIN_PASSWORD:}

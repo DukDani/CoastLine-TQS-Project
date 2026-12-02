@@ -36,6 +36,8 @@ services:
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-coastline}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-coastline}
       JWT_SECRET: ${JWT_SECRET:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health || exit 1"]
       interval: 10s
