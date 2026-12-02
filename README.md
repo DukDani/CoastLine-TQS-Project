@@ -104,9 +104,10 @@ docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml   -
 [`docker-compose.prod.yml`](docker-compose.prod.yml) serves the built web UI with nginx on port
 `${FRONTEND_PORT:-80}` and proxies `/api` and Swagger UI to the backend; the database, RabbitMQ
 and the backend are not published. Credentials live only in `~/coastline/.env` on the VM, including
-`JWT_SECRET` (generate it once with `openssl rand -hex 32`).
+`JWT_SECRET` (generate it once with `openssl rand -hex 32`) and the first admin's `ADMIN_EMAIL` and
+`ADMIN_PASSWORD`.
 
-### Accounts and access tokens (US1.1)
+### Accounts, access tokens and roles (US1.1, US1.2)
 
 | Endpoint | What it does |
 |---|---|
@@ -115,7 +116,23 @@ and the backend are not published. Credentials live only in `~/coastline/.env` o
 | `GET /api/auth/me` | The logged-in account. Needs `Authorization: Bearer <token>` |
 
 Tokens are signed with `JWT_SECRET` (at least 32 characters). Without it, the backend generates a random key at
-startup, which is fine for development but logs everyone out on each restart. Until US1.2 adds roles, the other
-endpoints stay open.
+startup, which is fine for development but logs everyone out on each restart.
+
+Every account starts as a tourist. An admin assigns the other roles:
+
+| Endpoint | Who | What it does |
+|---|---|---|
+| `PUT /api/vehicles/{code}/status` | Operator, admin | Changes a vehicle's state (US2.3) |
+| `GET /api/admin/users` | Admin | Lists accounts (email and role only) |
+| `PUT /api/admin/users/{email}/role` | Admin | Body `{"role": "OPERATOR"}`. Assignable: `TOURIST`, `OPERATOR`, `TECHNICIAN`, `MUNICIPALITY_MANAGER`. 400 for `ADMIN`, 404 for an unknown email, 409 if the account is an admin |
+
+Without a token these answer 401; with a token of another role, 403. Reading the fleet, signing up and logging in
+need no token. The role travels inside the token, so a new role applies from the user's next login. In the web UI
+an admin manages roles on the **Accounts** page, and only operators and admins see the vehicle state controls.
+
+The first admin is created at startup from `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 12 characters), only if
+no account has that email yet; an existing account is never changed. Without both variables no admin is created.
+Set them in your local `.env` (see [`.env.example`](.env.example)) to try the Accounts page, and never commit real
+values.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [AGENTS.md](AGENTS.md) for AI agent instructions.
