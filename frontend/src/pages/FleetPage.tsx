@@ -1,6 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Activity, Bike, CircleCheck, MapPin, Search, Wrench } from 'lucide-react'
+import { isAxiosError } from 'axios'
 import { getVehicles, updateVehicleStatus, type Vehicle, type VehicleStatus } from '../api/vehicles'
+import { canOperateFleet } from '../auth/roles'
+import { useAuth } from '../auth/useAuth'
 
 const POLL_MS = 5_000
 
@@ -132,7 +135,19 @@ function MetricCard({
   )
 }
 
+/** 401/403 mean the session or the role, not the vehicle (US1.2). */
+function statusErrorMessage(error: unknown): string {
+  if (isAxiosError(error)) {
+    if (error.response?.status === 401) return 'Your session has expired. Log in again.'
+    if (error.response?.status === 403) return 'Only operators can change vehicle states.'
+  }
+  return 'Status could not be changed. Refresh the fleet and try again.'
+}
+
 export default function FleetPage() {
+  const { account } = useAuth()
+  // Changing a state is an operator action (US1.2): everyone else only sees the fleet.
+  const canManage = canOperateFleet(account)
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -176,12 +191,8 @@ export default function FleetPage() {
       setVehicles((current) => current.map((item) => (item.code === updated.code ? updated : item)))
       setSelectedStatus((current) => ({ ...current, [vehicle.code]: '' }))
       setStatusFeedback({ code: vehicle.code, message: `Status changed to ${updated.status.replace('_', ' ')}.`, isError: false })
-    } catch {
-      setStatusFeedback({
-        code: vehicle.code,
-        message: 'Status could not be changed. Refresh the fleet and try again.',
-        isError: true,
-      })
+    } catch (error) {
+      setStatusFeedback({ code: vehicle.code, message: statusErrorMessage(error), isError: true })
     } finally {
       setSavingCode(null)
     }
@@ -301,7 +312,7 @@ export default function FleetPage() {
                     <th scope="col" className="px-4 py-3.5">Battery</th>
                     <th scope="col" className="px-4 py-3.5">Hub</th>
                     <th scope="col" className="px-4 py-3.5">Lock</th>
-                    <th scope="col" className="px-5 py-3.5">Manage</th>
+                    {canManage && <th scope="col" className="px-5 py-3.5">Manage</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -332,7 +343,7 @@ export default function FleetPage() {
                           {vehicle.locked ? 'Locked' : 'Unlocked'}
                         </span>
                       </td>
-                      <td className="w-64 px-5 py-3">{renderActions(vehicle)}</td>
+                      {canManage && <td className="w-64 px-5 py-3">{renderActions(vehicle)}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -364,7 +375,7 @@ export default function FleetPage() {
                       </span>
                     </div>
                     <BatteryLevel level={vehicle.batteryLevel} compact />
-                    <div className="border-t border-slate-100 pt-3">{renderActions(vehicle)}</div>
+                    {canManage && <div className="border-t border-slate-100 pt-3">{renderActions(vehicle)}</div>}
                   </div>
                 </article>
               ))}
