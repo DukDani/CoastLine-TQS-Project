@@ -1,5 +1,30 @@
-import { Activity, Bike, ChevronRight } from 'lucide-react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Activity, Bike, ChevronRight, LogOut, UserRound } from 'lucide-react'
+import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useAuth } from '../auth/useAuth'
+
+/** Logged-in email and log out, or the links to log in and sign up (US1.1). */
+function AccountMenu() {
+  const { account, loading, logOut } = useAuth()
+  if (loading) return null
+  if (!account) {
+    return (
+      <div className="ml-3 flex items-center gap-2 text-xs font-semibold">
+        <Link to="/login" className="rounded-full px-3 py-1.5 text-slate-600 hover:bg-slate-100">Log in</Link>
+        <Link to="/signup" className="rounded-full bg-sky-600 px-3 py-1.5 text-white hover:bg-sky-700">Sign up</Link>
+      </div>
+    )
+  }
+  return (
+    <div className="ml-3 flex items-center gap-2 text-xs font-medium text-slate-600">
+      <UserRound className="h-4 w-4 text-slate-400" aria-hidden="true" />
+      <span className="hidden max-w-48 truncate sm:inline" title={account.email}>{account.email}</span>
+      <button type="button" onClick={logOut} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 hover:bg-slate-100" aria-label="Log out">
+        <LogOut className="h-4 w-4" aria-hidden="true" />
+        <span className="hidden sm:inline">Log out</span>
+      </button>
+    </div>
+  )
+}
 
 export default function Layout() {
   return (
@@ -55,6 +80,7 @@ export default function Layout() {
             <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
             Online
           </div>
+          <AccountMenu />
         </header>
 
         <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-9 lg:py-9">
