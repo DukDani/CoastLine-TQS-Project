@@ -66,7 +66,7 @@ docker compose up --build        # optional: cp .env.example .env to override cr
 
 | Service | URL |
 |---|---|
-| Frontend | http://localhost:5173 |
+| Frontend | http://localhost:5173 (sign up at `/signup`, log in at `/login`) |
 | Backend API | http://localhost:8080/api/vehicles |
 | Swagger UI | http://localhost:8080/swagger-ui.html |
 | Health | http://localhost:8080/actuator/health |
@@ -103,6 +103,19 @@ docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml   -
 
 [`docker-compose.prod.yml`](docker-compose.prod.yml) serves the built web UI with nginx on port
 `${FRONTEND_PORT:-80}` and proxies `/api` and Swagger UI to the backend; the database, RabbitMQ
-and the backend are not published. Credentials live only in `~/coastline/.env` on the VM.
+and the backend are not published. Credentials live only in `~/coastline/.env` on the VM, including
+`JWT_SECRET` (generate it once with `openssl rand -hex 32`).
+
+### Accounts and access tokens (US1.1)
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/auth/signup` | Creates a tourist account (`email`, `password` of 8–72 characters, `birthDate`). 409 if the email is registered, 400 if under 16 (BR1) |
+| `POST /api/auth/login` | Returns a bearer access token valid for 1 hour. 401 for a wrong email or password |
+| `GET /api/auth/me` | The logged-in account. Needs `Authorization: Bearer <token>` |
+
+Tokens are signed with `JWT_SECRET` (at least 32 characters). Without it, the backend generates a random key at
+startup, which is fine for development but logs everyone out on each restart. Until US1.2 adds roles, the other
+endpoints stay open.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [AGENTS.md](AGENTS.md) for AI agent instructions.
