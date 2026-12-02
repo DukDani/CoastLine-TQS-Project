@@ -49,8 +49,3 @@ coastline:
     queue: coastline.telemetry
     routing-key: vehicle.*.telemetry
     low-battery-threshold: 15
-  security:
-    # HS256 key for access tokens, at least 32 bytes. Set JWT_SECRET in production (the VM's .env);
-    # left empty, a random key is generated at startup (tokens do not survive a restart).
-    jwt-secret: ${JWT_SECRET:}
-    token-validity: PT1H
