@@ -131,6 +131,26 @@ class TripServiceTest {
     }
 
     @Test
+    void aReservedVehicleBelowTheMinimumBatteryCannotBeUnlockedThroughItsBookingBR2() {
+        Vehicle vehicle = vehicle(VehicleStatus.RESERVED, 5);
+
+        assertThatThrownBy(() -> service.start(TOURIST, vehicle)).isInstanceOf(VehicleNotAvailableException.class);
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.RESERVED);
+        assertThat(vehicle.isLocked()).isTrue();
+        verify(trips, never()).saveAndFlush(any(Trip.class));
+    }
+
+    @Test
+    void aReservedVehicleWithExactlyTheMinimumBatteryCanBeUnlockedThroughItsBooking() {
+        Vehicle vehicle = vehicle(VehicleStatus.RESERVED, 15);
+        when(trips.saveAndFlush(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.start(TOURIST, vehicle);
+
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.IN_USE);
+    }
+
+    @Test
     void startingFromAReservedVehicleIsAllowedForTheBooker() {
         Vehicle vehicle = vehicle(VehicleStatus.RESERVED, 80);
         when(trips.saveAndFlush(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));

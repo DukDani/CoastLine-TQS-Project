@@ -36,15 +36,17 @@ public class TripService {
         // the row lock makes two tourists racing for the same vehicle take turns: the second sees IN_USE
         Vehicle vehicle = vehicles.findByCodeForUpdate(vehicleCode)
                 .orElseThrow(() -> new VehicleNotFoundException(vehicleCode));
-        if (vehicle.getStatus() != VehicleStatus.AVAILABLE || vehicle.getBatteryLevel() < minBattery) {
+        if (vehicle.getStatus() != VehicleStatus.AVAILABLE) {
             throw new VehicleNotAvailableException(vehicleCode);
         }
         return start(userEmail, vehicle);
     }
 
     /**
-     * Starts the trip for a vehicle that the caller has locked and checked. The vehicle moves to IN_USE and
-     * unlocks; only BR13 transitions are possible (available or reserved to in use).
+     * Starts the trip for a vehicle that the caller has locked. Both ways in (unlock now, unlock a booking) end
+     * here, so the rules every trip needs are checked once: BR9, a BR13 transition (available or reserved to in
+     * use) and BR2. Telemetry only moves an AVAILABLE vehicle to maintenance, so a reserved one can have fallen
+     * below the minimum battery since it was booked.
      */
     @Transactional
     public TripDto start(String userEmail, Vehicle vehicle) {
@@ -52,6 +54,9 @@ public class TripService {
             throw new ActiveTripException(userEmail);
         }
         if (!vehicle.getStatus().canTransitionTo(VehicleStatus.IN_USE)) {
+            throw new VehicleNotAvailableException(vehicle.getCode());
+        }
+        if (vehicle.getBatteryLevel() < minBattery) {
             throw new VehicleNotAvailableException(vehicle.getCode());
         }
         vehicle.setStatus(VehicleStatus.IN_USE);
