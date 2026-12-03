@@ -160,3 +160,17 @@ Feature: Unlock a vehicle now or book it for later
     When tourist "ana.viagem@example.com" unlocks the booking for vehicle "UB-002"
     Then the response is refused
     And vehicle "UB-002" should be in state RESERVED
+
+  # Telemetry only moves an AVAILABLE vehicle to maintenance, so a reserved one can fall below the minimum.
+  @BR2
+  Scenario Outline: A reserved vehicle below the minimum battery cannot be unlocked through its booking
+    Given vehicle "UB-001" is RESERVED with battery <battery> %
+    And tourist "ana.viagem@example.com" has a booking for vehicle "UB-001" that started 5 minutes ago
+    When tourist "ana.viagem@example.com" unlocks the booking for vehicle "UB-001"
+    Then the response is <result>
+    And vehicle "UB-001" should be in state <state>
+
+    Examples:
+      | battery | result   | state    |
+      | 14      | refused  | RESERVED |
+      | 15      | accepted | IN_USE   |
