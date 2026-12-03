@@ -166,14 +166,20 @@ I1 baseline (`main` at the walking skeleton and the I1 report), are below. All t
 ## Security
 
 - **Secrets.** Never committed. Local settings come from environment variables; `.env.example` lists names and
-  safe development defaults. The CI workflow declares minimal permissions (`contents: read`, `checks: write`,
+  safe development defaults. The access-token signing key (`JWT_SECRET`) exists only in the deployment VM's
+  `.env`; without it the backend generates a random key at startup. The CI workflow declares minimal permissions (`contents: read`, `checks: write`,
   `pull-requests: read`).
 - **Dependencies.** Dependabot opens update pull requests for Maven, npm, Docker base images and GitHub Actions;
   they go through the same CI and review as any other change.
 - **Code.** SonarCloud security rules and hotspots are part of the quality gate. Inputs are validated at the
   API boundary (Bean Validation) and controllers return DTOs, never JPA entities.
+- **Authentication (US1.1).** Passwords are stored only as BCrypt hashes. Login returns a stateless JWT
+  (HS256, 1 hour) that carries the account's role; there are no sessions or cookies, so CSRF protection is off.
+  A wrong password and an unknown email give the same 401 message and take about the same time, so the API
+  does not reveal which emails are registered.
 - **Access control.** Roles (tourist, operator, technician, municipality manager, admin) arrive with US1.2.
-  From then on, every endpoint has at least one test that checks it refuses a user without the right role.
+  Until then only `/api/auth/me` needs a token. From US1.2 on, every endpoint has at least one test that checks
+  it refuses a user without the right role.
 - **Data and AI.** Only synthetic data in tests and in prompts sent to AI tools (section 6.1).
 - **Open items.** CL-13 added no security checks beyond the SonarCloud gate and Dependabot. A threat analysis
   is still open.
@@ -222,7 +228,7 @@ deployment view of the Product Specification.
 | Level | Scope | Naming and place | Runs in |
 |------------|--------------------------------------|----------------------------|----------------------|
 | Unit | One class, collaborators mocked (JUnit 5, Mockito, AssertJ) | `*Test.java` | `./mvnw test`, CI |
-| Web slice | Controller, validation and error mapping with `@WebMvcTest` and MockMvc | `*ControllerTest.java` | `./mvnw test`, CI |
+| Web slice | Controller, validation, error mapping and access rules with `@WebMvcTest` and MockMvc. Every slice loads the application's real security rules (`AppSecurityTestAutoConfiguration`) | `*ControllerTest.java` | `./mvnw test`, CI |
 | Integration | Adapters and persistence against real PostgreSQL and RabbitMQ (Testcontainers, Awaitility) | `*IT.java` | `./mvnw verify`, CI |
 | Acceptance (BDD) | Whole backend through the REST API, scenarios in Gherkin (Cucumber) | `src/test/resources/features/*.feature`, steps in `pt.ua.coastline.bdd` | `./mvnw verify`, CI |
 | End to end | Browser against the running stack (Playwright or Selenium) | From I4 | Separate workflow |
@@ -236,15 +242,16 @@ deployment view of the Product Specification.
   60th and 61st vehicle, and so on).
 - **Isolation.** A scenario creates the data it needs, with its own vehicle codes, and removes it afterwards, so
   tests do not depend on execution order (finding F2).
-- **Determinism.** Time and randomness are injected (an `Instant` in the telemetry reading, a fixed random in the
-  simulator tests); tests do not sleep, they wait with Awaitility.
+- **Determinism.** Time and randomness are injected (an `Instant` in the telemetry reading, a shared `Clock`
+  for date rules such as BR1, a fixed random in the simulator tests); tests do not sleep, they wait with
+  Awaitility.
 - **SLO metrics.** `http.server.requests` exposes booking latency and response status, with a Prometheus
   histogram for the p95 and 5xx-rate checks. The AMQP adapter records `coastline.telemetry.lag` in seconds
   from message timestamp to completed vehicle-state update, also with a Prometheus histogram. Both are
   exposed at `/actuator/prometheus` for US8.1 and the SLO checks.
 - **No weakened tests.** A test is never disabled, skipped or deleted to make a build pass; `@Disabled` needs a
   linked Jira issue.
-- **Synthetic data.** Fictional hubs and vehicle codes only.
+- **Synthetic data.** Fictional hubs and vehicle codes only; test accounts use `example.com` addresses.
 
 ## Test management and reporting
 

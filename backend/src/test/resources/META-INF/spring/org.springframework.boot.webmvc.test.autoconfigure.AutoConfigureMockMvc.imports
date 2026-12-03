@@ -1,0 +1,2 @@
+# Every @WebMvcTest slice uses the application's real security rules (US1.1). See the class for details.
+pt.ua.coastline.identity.AppSecurityTestAutoConfiguration
