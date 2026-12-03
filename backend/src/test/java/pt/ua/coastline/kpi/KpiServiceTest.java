@@ -142,6 +142,18 @@ class KpiServiceTest {
                 .hasMessageContaining("366 days");
     }
 
+    @Test
+    void acceptsPeriodExactlyAtTheMaximumLength() {
+        LocalDate to = FROM.plusDays(365);
+        when(historyRepository.findByChangedAtLessThanOrderByVehicleCodeAscChangedAtAsc(
+                to.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant())).thenReturn(List.of());
+
+        KpiReportDto report = service.report(FROM, to, KpiSeason.CUSTOM);
+
+        assertThat(report.from()).isEqualTo(FROM);
+        assertThat(report.to()).isEqualTo(to);
+    }
+
     private static VehicleStatusHistory event(
             String code, String from, String to, String kind, Instant changedAt) {
         VehicleStatusHistory event = mock(VehicleStatusHistory.class);

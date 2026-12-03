@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -173,7 +174,8 @@ public class KpiService {
         if (from == null || to == null || from.isAfter(to)) {
             throw new IllegalArgumentException("The period start must be on or before its end");
         }
-        if (Duration.between(from.atStartOfDay(), to.plusDays(1).atStartOfDay()).toDays() > MAX_PERIOD_DAYS) {
+        long selectedDays = ChronoUnit.DAYS.between(from, to) + 1;
+        if (selectedDays > MAX_PERIOD_DAYS) {
             throw new IllegalArgumentException("The selected period cannot exceed 366 days");
         }
     }
