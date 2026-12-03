@@ -30,9 +30,10 @@ export default function App() {
         <Routes>
           <Route path="/signup" element={<SignUpPage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route element={<RequireAuth />}>
-            <Route element={<Layout />}>
-              <Route index element={<FleetPage />} />
+          <Route element={<Layout />}>
+            {/* the fleet stays public, like GET /api/vehicles: visitors see what is available before signing up */}
+            <Route index element={<FleetPage />} />
+            <Route element={<RequireAuth />}>
               <Route path="/rides" element={<RidesPage />} />
               <Route path="/operations" element={<OperationsPage />} />
               <Route path="/accounts" element={<AccountsPage />} />

@@ -70,6 +70,7 @@ class TripServiceTest {
         ArgumentCaptor<Trip> saved = forClass(Trip.class);
         verify(trips).saveAndFlush(saved.capture());
         assertThat(saved.getValue().getUserEmail()).isEqualTo(TOURIST);
+        verify(vehicles).recordStatusChange("UB-001", "AVAILABLE", "IN_USE", "TRANSITION", NOW);
     }
 
     @Test
@@ -160,6 +161,7 @@ class TripServiceTest {
 
         assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.IN_USE);
         assertThat(vehicle.isLocked()).isFalse();
+        verify(vehicles).recordStatusChange("UB-001", "RESERVED", "IN_USE", "TRANSITION", NOW);
     }
 
     @Test

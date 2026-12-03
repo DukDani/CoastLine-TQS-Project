@@ -1,5 +1,6 @@
 package pt.ua.coastline.kpi;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -21,14 +22,17 @@ public class KpiService {
 
     private final VehicleStatusHistoryRepository historyRepository;
     private final TechnicalMetricsService technicalMetricsService;
+    private final Clock clock;
     private final int availabilityTargetPercent;
 
     public KpiService(
             VehicleStatusHistoryRepository historyRepository,
             TechnicalMetricsService technicalMetricsService,
+            Clock clock,
             @Value("${coastline.kpis.availability-target-percent:97}") int availabilityTargetPercent) {
         this.historyRepository = historyRepository;
         this.technicalMetricsService = technicalMetricsService;
+        this.clock = clock;
         this.availabilityTargetPercent = availabilityTargetPercent;
     }
 
@@ -37,7 +41,7 @@ public class KpiService {
         validatePeriod(from, to);
         Instant start = from.atStartOfDay(ZoneOffset.UTC).toInstant();
         Instant endExclusive = to.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         List<VehicleStatusHistory> events = historyRepository
                 .findByChangedAtLessThanOrderByVehicleCodeAscChangedAtAsc(endExclusive);
         Instant historyAvailableFrom = events.stream()

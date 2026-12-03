@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -20,6 +21,8 @@ import org.assertj.core.data.Offset;
 @ExtendWith(MockitoExtension.class)
 class KpiServiceTest {
 
+    /** "Now" for the service: fixed, so the current-day case does not depend on the time the build runs. */
+    private static final Instant NOW = Instant.parse("2026-12-03T12:00:00Z");
     private static final Instant SNAPSHOT_AT = Instant.parse("2026-09-30T00:00:00Z");
     private static final LocalDate FROM = LocalDate.parse("2026-10-01");
 
@@ -33,7 +36,7 @@ class KpiServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new KpiService(historyRepository, technicalMetricsService, 97);
+        service = new KpiService(historyRepository, technicalMetricsService, Clock.fixed(NOW, ZoneOffset.UTC), 97);
         lenient().when(technicalMetricsService.metrics()).thenReturn(new TechnicalMetricsDto(
                 null, 0, 500, null, 1, null, 0, 5, Instant.now()));
     }
@@ -61,8 +64,8 @@ class KpiServiceTest {
 
     @Test
     void calculatesCurrentDayFromFirstSnapshotAndMarksThePeriodPartial() {
-        LocalDate today = LocalDate.now(ZoneOffset.UTC);
-        Instant now = Instant.now();
+        LocalDate today = LocalDate.ofInstant(NOW, ZoneOffset.UTC);
+        Instant now = NOW;
         Instant snapshotAt = now.minusSeconds(120);
         List<VehicleStatusHistory> events = List.of(
                 event("EB-001", null, "AVAILABLE", "SNAPSHOT", snapshotAt),
@@ -77,6 +80,25 @@ class KpiServiceTest {
         assertThat(report.availabilityPercent()).isCloseTo(50.0, Offset.offset(0.01));
         assertThat(report.utilizationPercent()).isEqualTo(0.0);
         assertThat(report.tripsPerDay()).isEqualTo(0.0);
+    }
+
+    @Test
+    void countsTheCurrentDayFromMidnightWhenTheSnapshotIsFromTheDayBefore() {
+        Instant justAfterMidnight = Instant.parse("2026-12-03T00:01:30Z");
+        KpiService earlyService = new KpiService(historyRepository, technicalMetricsService,
+                Clock.fixed(justAfterMidnight, ZoneOffset.UTC), 97);
+        LocalDate today = LocalDate.parse("2026-12-03");
+        List<VehicleStatusHistory> events = List.of(
+                event("EB-001", null, "AVAILABLE", "SNAPSHOT", Instant.parse("2026-12-02T23:59:30Z")),
+                event("EB-001", "AVAILABLE", "MAINTENANCE", "TRANSITION", Instant.parse("2026-12-03T00:00:30Z")));
+        when(historyRepository.findByChangedAtLessThanOrderByVehicleCodeAscChangedAtAsc(
+                today.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant())).thenReturn(events);
+
+        KpiReportDto report = earlyService.report(today, today, KpiSeason.CUSTOM);
+
+        // 30 s available, then 60 s in maintenance, measured from midnight until now
+        assertThat(report.availabilityPercent()).isCloseTo(100.0 / 3, Offset.offset(0.01));
+        assertThat(report.historyComplete()).isFalse();
     }
 
     @Test

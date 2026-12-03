@@ -82,8 +82,16 @@ test('someone under 16 cannot sign up (BR1)', async ({ page }) => {
   await expect(page).toHaveURL(/\/signup$/)
 })
 
-test('a guest is redirected to login before opening the fleet', async ({ page }) => {
+test('a guest sees the fleet without logging in', async ({ page }) => {
   await page.goto('/')
+
+  await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible()
+  await expect(page.getByTestId('fleet-table')).toContainText('EB-001')
+  await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible()
+})
+
+test('a guest is redirected to login before opening their rides', async ({ page }) => {
+  await page.goto('/rides')
 
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible()

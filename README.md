@@ -123,12 +123,16 @@ Every account starts as a tourist. An admin assigns the other roles:
 | Endpoint | Who | What it does |
 |---|---|---|
 | `PUT /api/vehicles/{code}/status` | Operator, admin | Changes a vehicle's state (US2.3) |
+| `POST /api/hubs`, `POST /api/vehicles` | Operator, admin | Registers a hub or a vehicle (US5.1) |
+| `GET /api/kpis?from=YYYY-MM-DD&to=YYYY-MM-DD&season=HIGH` | Municipality manager, admin | Business KPIs and technical metrics for the period (US8.1). `season` is optional (`CUSTOM` by default); 400 if the period ends before it starts or is longer than 366 days |
 | `GET /api/admin/users` | Admin | Lists accounts (email and role only) |
 | `PUT /api/admin/users/{email}/role` | Admin | Body `{"role": "OPERATOR"}`. Assignable: `TOURIST`, `OPERATOR`, `TECHNICIAN`, `MUNICIPALITY_MANAGER`. 400 for `ADMIN`, 404 for an unknown email, 409 if the account is an admin |
 
 Without a token these answer 401; with a token of another role, 403. Reading the fleet, signing up and logging in
 need no token. The role travels inside the token, so a new role applies from the user's next login. In the web UI
-an admin manages roles on the **Accounts** page, and only operators and admins see the vehicle state controls.
+an admin manages roles on the **Accounts** page, only operators and admins see the vehicle state controls and the
+**Operations** page, and only municipality managers and admins see **KPIs & monitoring**. The fleet overview
+stays public.
 
 The first admin is created at startup from `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 12 characters), only if
 no account has that email yet; an existing account is never changed. Without both variables no admin is created.

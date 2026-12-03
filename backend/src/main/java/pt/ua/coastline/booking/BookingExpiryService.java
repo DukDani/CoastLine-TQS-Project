@@ -46,6 +46,8 @@ public class BookingExpiryService {
                 && vehicle.getStatus() == VehicleStatus.RESERVED
                 && !bookings.existsByVehicleCodeAndStatus(vehicleCode, BookingStatus.BOOKED)) {
             vehicle.setStatus(VehicleStatus.AVAILABLE);
+            vehicles.recordStatusChange(vehicleCode, VehicleStatus.RESERVED.name(), VehicleStatus.AVAILABLE.name(),
+                    "TRANSITION", clock.instant());
         }
     }
 }
