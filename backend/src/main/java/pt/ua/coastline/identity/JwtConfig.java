@@ -26,13 +26,16 @@ public class JwtConfig {
 
     static final int MIN_SECRET_BYTES = 32; // HS256 needs a 256-bit key
 
+    /** One generator for the config, as SecureRandom is meant to be reused (Sonar S2119). */
+    private final SecureRandom random = new SecureRandom();
+
     @Bean
     SecretKey jwtSigningKey(@Value("${coastline.security.jwt-secret:}") String secret) {
         byte[] bytes;
         if (secret.isBlank()) {
             log.warn("JWT_SECRET is not set: using a random signing key, tokens will not survive a restart");
             bytes = new byte[MIN_SECRET_BYTES];
-            new SecureRandom().nextBytes(bytes);
+            random.nextBytes(bytes);
         } else {
             bytes = secret.getBytes(StandardCharsets.UTF_8);
             if (bytes.length < MIN_SECRET_BYTES) {
