@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import pt.ua.coastline.hub.HubRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -35,7 +36,7 @@ class VehicleRegistrationServiceTest {
     void aNewVehicleStartsAvailable() {
         when(vehicles.findByCode("RG-001")).thenReturn(Optional.empty());
         when(hubs.existsByCode("HUB-CENTRO")).thenReturn(true);
-        when(vehicles.save(any(Vehicle.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(vehicles.saveAndFlush(any(Vehicle.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         VehicleDto result = service.register(new VehicleRegistrationRequest("RG-001", VehicleType.E_BIKE, "HUB-CENTRO"));
 
@@ -55,7 +56,7 @@ class VehicleRegistrationServiceTest {
         assertThatThrownBy(() -> service.register(new VehicleRegistrationRequest("EB-001", VehicleType.E_BIKE, "HUB-CENTRO")))
                 .isInstanceOf(DuplicateVehicleException.class)
                 .hasMessageContaining("EB-001");
-        verify(vehicles, never()).save(any(Vehicle.class));
+        verify(vehicles, never()).saveAndFlush(any(Vehicle.class));
     }
 
     @Test
@@ -66,6 +67,17 @@ class VehicleRegistrationServiceTest {
         assertThatThrownBy(() -> service.register(new VehicleRegistrationRequest("RG-002", VehicleType.E_BIKE, "HUB-NAO-EXISTE")))
                 .isInstanceOf(UnknownHubException.class)
                 .hasMessageContaining("HUB-NAO-EXISTE");
-        verify(vehicles, never()).save(any(Vehicle.class));
+        verify(vehicles, never()).saveAndFlush(any(Vehicle.class));
+    }
+
+    @Test
+    void aConcurrentDuplicateCaughtByTheDatabaseIsAlsoADuplicate() {
+        when(vehicles.findByCode("RG-003")).thenReturn(Optional.empty());
+        when(hubs.existsByCode("HUB-CENTRO")).thenReturn(true);
+        when(vehicles.saveAndFlush(any(Vehicle.class))).thenThrow(new DataIntegrityViolationException("uk_vehicle_code"));
+
+        assertThatThrownBy(() -> service.register(new VehicleRegistrationRequest("RG-003", VehicleType.E_BIKE, "HUB-CENTRO")))
+                .isInstanceOf(DuplicateVehicleException.class)
+                .hasMessageContaining("RG-003");
     }
 }
