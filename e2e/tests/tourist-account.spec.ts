@@ -43,7 +43,8 @@ test('a tourist can log out and log in again', async ({ page }) => {
   await expect(page.getByText(email)).toBeVisible()
 
   await page.getByRole('button', { name: 'Log out' }).click()
-  await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible()
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible()
 
   await page.goto('/login')
   await page.getByLabel('Email').fill(email)
@@ -79,4 +80,21 @@ test('someone under 16 cannot sign up (BR1)', async ({ page }) => {
 
   await expect(page.getByRole('alert')).toBeVisible()
   await expect(page).toHaveURL(/\/signup$/)
+})
+
+test('a guest is redirected to login before opening the fleet', async ({ page }) => {
+  await page.goto('/')
+
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible()
+})
+
+test('an expired token redirects the tourist to login and is removed', async ({ page }) => {
+  await page.route('**/api/auth/me', (route) => route.fulfill({ status: 401, body: '{}' }))
+  await page.addInitScript(() => localStorage.setItem('coastline.accessToken', 'expired-token'))
+  await page.goto('/rides')
+
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible()
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('coastline.accessToken'))).toBeNull()
 })

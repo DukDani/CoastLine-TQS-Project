@@ -1,11 +1,12 @@
-import { Activity, Bike, ChevronRight, LogOut, UsersRound, UserRound } from 'lucide-react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { isAdmin, roleLabel } from '../auth/roles'
+import { Activity, Bike, ChartNoAxesCombined, ChevronRight, LogOut, UsersRound, UserRound, Wrench, Zap } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { canOperateFleet, canViewKpis, isAdmin, roleLabel } from '../auth/roles'
 import { useAuth } from '../auth/useAuth'
 
 /** Logged-in email and role, and log out; or the links to log in and sign up (US1.1, US1.2). */
 function AccountMenu() {
   const { account, loading, logOut } = useAuth()
+  const navigate = useNavigate()
   if (loading) return null
   if (!account) {
     return (
@@ -15,6 +16,10 @@ function AccountMenu() {
       </div>
     )
   }
+  function handleLogOut() {
+    logOut()
+    navigate('/login', { replace: true })
+  }
   return (
     <div className="ml-3 flex items-center gap-2 text-xs font-medium text-slate-600">
       <UserRound className="h-4 w-4 text-slate-400" aria-hidden="true" />
@@ -22,7 +27,7 @@ function AccountMenu() {
       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
         {roleLabel[account.role]}
       </span>
-      <button type="button" onClick={logOut} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 hover:bg-slate-100" aria-label="Log out">
+      <button type="button" onClick={handleLogOut} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 hover:bg-slate-100" aria-label="Log out">
         <LogOut className="h-4 w-4" aria-hidden="true" />
         <span className="hidden sm:inline">Log out</span>
       </button>
@@ -57,10 +62,31 @@ export default function Layout() {
               Fleet overview
               <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
             </NavLink>
+            {account?.role === 'TOURIST' && (
+              <NavLink to="/rides" className={navLinkClass}>
+                <Zap className="h-4 w-4" aria-hidden="true" />
+                Find a ride
+                <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
+              </NavLink>
+            )}
+            {canOperateFleet(account) && (
+              <NavLink to="/operations" className={navLinkClass}>
+                <Wrench className="h-4 w-4" aria-hidden="true" />
+                Fleet operations
+                <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
+              </NavLink>
+            )}
             {isAdmin(account) && (
               <NavLink to="/accounts" className={navLinkClass}>
                 <UsersRound className="h-4 w-4" aria-hidden="true" />
                 Accounts
+                <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
+              </NavLink>
+            )}
+            {canViewKpis(account) && (
+              <NavLink to="/kpis" className={navLinkClass}>
+                <ChartNoAxesCombined className="h-4 w-4" aria-hidden="true" />
+                KPIs & monitoring
                 <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
               </NavLink>
             )}
@@ -87,10 +113,21 @@ export default function Layout() {
             </span>
             CoastLine
           </NavLink>
-          <div className="hidden text-xs text-slate-500 lg:block">Operations <span className="mx-2 text-slate-300">/</span> {pathname === '/accounts' ? 'Accounts' : 'Fleet'}</div>
+          <div className="hidden text-xs text-slate-500 lg:block">Operations <span className="mx-2 text-slate-300">/</span> {pathname === '/accounts' ? 'Accounts' : pathname === '/kpis' ? 'KPIs & monitoring' : pathname === '/rides' ? 'Find a ride' : pathname === '/operations' ? 'Fleet operations' : 'Fleet'}</div>
+          {account?.role === 'TOURIST' && (
+            <NavLink to="/rides" className="ml-2 rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 lg:hidden">Find a ride</NavLink>
+          )}
+          {canOperateFleet(account) && (
+            <NavLink to="/operations" className="ml-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 lg:hidden">Operations</NavLink>
+          )}
           {isAdmin(account) && (
             <NavLink to="/accounts" className="ml-3 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 lg:hidden">
               Accounts
+            </NavLink>
+          )}
+          {canViewKpis(account) && (
+            <NavLink to="/kpis" className="ml-2 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 lg:hidden">
+              KPIs
             </NavLink>
           )}
           <div className="ml-auto flex items-center gap-2.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm">

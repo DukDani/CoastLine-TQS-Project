@@ -2,6 +2,7 @@ package pt.ua.coastline.booking;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,7 +47,8 @@ public class BookingService {
         Vehicle vehicle = vehicles.findByCodeForUpdate(request.vehicleCode())
                 .orElseThrow(() -> new VehicleNotFoundException(request.vehicleCode()));
         boolean bookable = vehicle.getStatus() == VehicleStatus.AVAILABLE || vehicle.getStatus() == VehicleStatus.RESERVED;
-        if (!bookable || vehicle.getBatteryLevel() < minBattery) {
+        if (!bookable || vehicle.getBatteryLevel() < minBattery
+                || (vehicle.getFault() != null && !vehicle.getFault().isBlank())) {
             throw new VehicleNotAvailableException(vehicle.getCode());
         }
         if (bookings.existsOverlapping(vehicle.getCode(), BookingStatus.BOOKED, request.startsAt(), request.endsAt())) {
@@ -58,6 +60,13 @@ public class BookingService {
             vehicle.setStatus(VehicleStatus.RESERVED);
         }
         return BookingDto.from(booking);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BookingDto> list(String userEmail) {
+        return bookings.findByUserEmailOrderByStartsAtDesc(userEmail).stream()
+                .map(BookingDto::from)
+                .toList();
     }
 
     /** The booker unlocks the reserved vehicle from the start time until the booking expires (BR11). */

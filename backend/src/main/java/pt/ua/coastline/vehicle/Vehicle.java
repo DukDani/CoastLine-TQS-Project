@@ -52,6 +52,9 @@ public class Vehicle {
     @Column(name = "last_telemetry_at")
     private Instant lastTelemetryAt;
 
+    @Column(columnDefinition = "text")
+    private String fault;
+
     public Vehicle(String code, VehicleType type, String hubCode) {
         this.code = code;
         this.type = type;

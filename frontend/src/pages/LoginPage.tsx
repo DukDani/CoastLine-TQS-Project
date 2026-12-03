@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { errorMessage } from '../api/auth'
 import { useAuth } from '../auth/useAuth'
 import AuthCard, { buttonClass, ErrorMessage, Field, inputClass } from '../components/AuthCard'
@@ -7,6 +7,8 @@ import AuthCard, { buttonClass, ErrorMessage, Field, inputClass } from '../compo
 export default function LoginPage() {
   const { logIn } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const destination = (location.state as { from?: string } | null)?.from ?? '/'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -18,7 +20,7 @@ export default function LoginPage() {
     setSubmitting(true)
     try {
       await logIn(email, password)
-      navigate('/')
+      navigate(destination, { replace: true })
     } catch (err) {
       setError(errorMessage(err))
     } finally {

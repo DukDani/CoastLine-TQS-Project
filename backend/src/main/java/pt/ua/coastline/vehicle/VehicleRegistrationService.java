@@ -1,5 +1,7 @@
 package pt.ua.coastline.vehicle;
 
+import java.time.Instant;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -22,13 +24,15 @@ public class VehicleRegistrationService {
         if (!hubs.existsByCode(request.hubCode())) {
             throw new UnknownHubException(request.hubCode());
         }
+        Vehicle vehicle;
         try {
             // saveAndFlush so the UNIQUE violation surfaces here and not at commit, outside this try
-            Vehicle vehicle = vehicles.saveAndFlush(new Vehicle(request.code(), request.type(), request.hubCode()));
-            return VehicleDto.from(vehicle);
+            vehicle = vehicles.saveAndFlush(new Vehicle(request.code(), request.type(), request.hubCode()));
         } catch (DataIntegrityViolationException e) {
             // concurrent request with the same code won the race: same answer as the check above
             throw new DuplicateVehicleException(request.code());
         }
+        vehicles.recordStatusChange(vehicle.getCode(), null, vehicle.getStatus().name(), "REGISTERED", Instant.now());
+        return VehicleDto.from(vehicle);
     }
 }

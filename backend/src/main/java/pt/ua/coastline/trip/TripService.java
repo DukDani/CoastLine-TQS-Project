@@ -1,6 +1,7 @@
 package pt.ua.coastline.trip;
 
 import java.time.Clock;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -56,7 +57,8 @@ public class TripService {
         if (!vehicle.getStatus().canTransitionTo(VehicleStatus.IN_USE)) {
             throw new VehicleNotAvailableException(vehicle.getCode());
         }
-        if (vehicle.getBatteryLevel() < minBattery) {
+        if (vehicle.getBatteryLevel() < minBattery
+                || (vehicle.getFault() != null && !vehicle.getFault().isBlank())) {
             throw new VehicleNotAvailableException(vehicle.getCode());
         }
         vehicle.setStatus(VehicleStatus.IN_USE);
@@ -68,5 +70,46 @@ public class TripService {
             // two unlocks by the same tourist at the same time: the database decides, the loser gets BR9's answer
             throw new ActiveTripException(userEmail);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public List<TripDto> list(String userEmail) {
+        return trips.findByUserEmailOrderByStartedAtDesc(userEmail).stream()
+                .map(TripDto::from)
+                .toList();
+    }
+
+    /** Ends only the caller's active trip and returns its vehicle to a safe locked state. */
+    @Transactional
+    public TripDto finish(String userEmail, Long tripId) {
+        Trip trip = trips.findByIdForUpdate(tripId)
+                .orElseThrow(() -> new TripNotFoundException(tripId));
+        if (!trip.getUserEmail().equals(userEmail)) {
+            throw new NotYourTripException(tripId);
+        }
+        if (trip.getEndedAt() != null) {
+            throw new TripAlreadyEndedException(tripId);
+        }
+
+        Vehicle vehicle = vehicles.findByCodeForUpdate(trip.getVehicleCode())
+                .orElseThrow(() -> new VehicleNotFoundException(trip.getVehicleCode()));
+        if (vehicle.getStatus() != VehicleStatus.IN_USE && vehicle.getStatus() != VehicleStatus.MAINTENANCE) {
+            throw new VehicleNotAvailableException(vehicle.getCode());
+        }
+
+        VehicleStatus previous = vehicle.getStatus();
+        if (previous == VehicleStatus.IN_USE) {
+            VehicleStatus next = vehicle.getBatteryLevel() < minBattery
+                    || (vehicle.getFault() != null && !vehicle.getFault().isBlank())
+                    ? VehicleStatus.MAINTENANCE
+                    : VehicleStatus.AVAILABLE;
+            vehicle.setStatus(next);
+            if (next != previous) {
+                vehicles.recordStatusChange(vehicle.getCode(), previous.name(), next.name(), "TRANSITION", clock.instant());
+            }
+        }
+        vehicle.setLocked(true);
+        trip.finish(clock.instant());
+        return TripDto.from(trip);
     }
 }

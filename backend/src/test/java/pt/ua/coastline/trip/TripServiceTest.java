@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -159,5 +160,110 @@ class TripServiceTest {
 
         assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.IN_USE);
         assertThat(vehicle.isLocked()).isFalse();
+    }
+
+    @Test
+    void aReportedFaultPreventsStartingAReservedVehicle() {
+        Vehicle vehicle = vehicle(VehicleStatus.RESERVED, 90);
+        vehicle.setFault("BRAKE_FAILURE");
+
+        assertThatThrownBy(() -> service.start(TOURIST, vehicle)).isInstanceOf(VehicleNotAvailableException.class);
+        verify(trips, never()).saveAndFlush(any(Trip.class));
+    }
+
+    @Test
+    void listingTripsReturnsOnlyTheTouristsTrips() {
+        Trip trip = new Trip("UB-001", TOURIST, NOW.minusSeconds(60));
+        when(trips.findByUserEmailOrderByStartedAtDesc(TOURIST)).thenReturn(List.of(trip));
+
+        List<TripDto> result = service.list(TOURIST);
+
+        assertThat(result).extracting(TripDto::vehicleCode).containsExactly("UB-001");
+        assertThat(result.getFirst().endedAt()).isNull();
+    }
+
+    @Test
+    void finishingAHealthyTripReturnsAndLocksTheVehicle() {
+        Trip trip = new Trip("UB-001", TOURIST, NOW.minusSeconds(600));
+        Vehicle vehicle = vehicle(VehicleStatus.IN_USE, 80);
+        when(trips.findByIdForUpdate(7L)).thenReturn(Optional.of(trip));
+        when(vehicles.findByCodeForUpdate("UB-001")).thenReturn(Optional.of(vehicle));
+
+        TripDto result = service.finish(TOURIST, 7L);
+
+        assertThat(result.startedAt()).isEqualTo(NOW.minusSeconds(600));
+        assertThat(result.endedAt()).isEqualTo(NOW);
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+        assertThat(vehicle.isLocked()).isTrue();
+        verify(vehicles).recordStatusChange("UB-001", "IN_USE", "AVAILABLE", "TRANSITION", NOW);
+    }
+
+    @Test
+    void finishingBelowTheBatteryThresholdSendsTheVehicleToMaintenance() {
+        Trip trip = new Trip("UB-001", TOURIST, NOW.minusSeconds(600));
+        Vehicle vehicle = vehicle(VehicleStatus.IN_USE, 14);
+        when(trips.findByIdForUpdate(7L)).thenReturn(Optional.of(trip));
+        when(vehicles.findByCodeForUpdate("UB-001")).thenReturn(Optional.of(vehicle));
+
+        service.finish(TOURIST, 7L);
+
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.MAINTENANCE);
+        assertThat(vehicle.isLocked()).isTrue();
+        verify(vehicles).recordStatusChange("UB-001", "IN_USE", "MAINTENANCE", "TRANSITION", NOW);
+    }
+
+    @Test
+    void finishingAfterAFaultWasReportedSendsTheVehicleToMaintenance() {
+        Trip trip = new Trip("UB-001", TOURIST, NOW.minusSeconds(600));
+        Vehicle vehicle = vehicle(VehicleStatus.IN_USE, 80);
+        vehicle.setFault("BRAKE_FAILURE");
+        when(trips.findByIdForUpdate(7L)).thenReturn(Optional.of(trip));
+        when(vehicles.findByCodeForUpdate("UB-001")).thenReturn(Optional.of(vehicle));
+
+        service.finish(TOURIST, 7L);
+
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.MAINTENANCE);
+        assertThat(vehicle.isLocked()).isTrue();
+    }
+
+    @Test
+    void onlyTheTouristWhoStartedTheTripCanFinishIt() {
+        Trip trip = new Trip("UB-001", TOURIST, NOW.minusSeconds(600));
+        when(trips.findByIdForUpdate(7L)).thenReturn(Optional.of(trip));
+
+        assertThatThrownBy(() -> service.finish("rui.viagem@example.com", 7L))
+                .isInstanceOf(NotYourTripException.class);
+        verify(vehicles, never()).findByCodeForUpdate(any());
+    }
+
+    @Test
+    void anAlreadyEndedTripCannotBeFinishedAgain() {
+        Trip trip = new Trip("UB-001", TOURIST, NOW.minusSeconds(600));
+        trip.finish(NOW.minusSeconds(30));
+        when(trips.findByIdForUpdate(7L)).thenReturn(Optional.of(trip));
+
+        assertThatThrownBy(() -> service.finish(TOURIST, 7L)).isInstanceOf(TripAlreadyEndedException.class);
+        verify(vehicles, never()).findByCodeForUpdate(any());
+    }
+
+    @Test
+    void anUnknownTripIsNotFound() {
+        when(trips.findByIdForUpdate(7L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.finish(TOURIST, 7L)).isInstanceOf(TripNotFoundException.class);
+    }
+
+    @Test
+    void anAlreadyMaintainedVehicleRemainsInMaintenanceWhenTheTripEnds() {
+        Trip trip = new Trip("UB-001", TOURIST, NOW.minusSeconds(600));
+        Vehicle vehicle = vehicle(VehicleStatus.MAINTENANCE, 80);
+        when(trips.findByIdForUpdate(7L)).thenReturn(Optional.of(trip));
+        when(vehicles.findByCodeForUpdate("UB-001")).thenReturn(Optional.of(vehicle));
+
+        service.finish(TOURIST, 7L);
+
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.MAINTENANCE);
+        assertThat(vehicle.isLocked()).isTrue();
+        verify(vehicles, never()).recordStatusChange(any(), any(), any(), any(), any());
     }
 }

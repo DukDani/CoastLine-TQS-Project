@@ -1,10 +1,12 @@
 package pt.ua.coastline.booking;
 
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,6 +21,12 @@ import pt.ua.coastline.trip.TripDto;
 public class BookingController {
 
     private final BookingService service;
+
+    /** Lists only the authenticated tourist's reservations, newest start time first. */
+    @GetMapping
+    public List<BookingDto> list(@AuthenticationPrincipal Jwt token) {
+        return service.list(token.getSubject());
+    }
 
     /** Book for later. 400 bad period, 404 unknown vehicle, 409 vehicle not available or overlapping booking. */
     @PostMapping

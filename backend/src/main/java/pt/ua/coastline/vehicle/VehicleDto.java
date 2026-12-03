@@ -9,7 +9,19 @@ public record VehicleDto(
         int batteryLevel,
         boolean locked,
         String hubCode,
-        Instant lastTelemetryAt) {
+        Instant lastTelemetryAt,
+        String fault) {
+
+    public VehicleDto(
+            String code,
+            VehicleType type,
+            VehicleStatus status,
+            int batteryLevel,
+            boolean locked,
+            String hubCode,
+            Instant lastTelemetryAt) {
+        this(code, type, status, batteryLevel, locked, hubCode, lastTelemetryAt, null);
+    }
 
     public static VehicleDto from(Vehicle v) {
         return new VehicleDto(
@@ -19,6 +31,7 @@ public record VehicleDto(
                 v.getBatteryLevel(),
                 v.isLocked(),
                 v.getHubCode(),
-                v.getLastTelemetryAt());
+                v.getLastTelemetryAt(),
+                v.getFault());
     }
 }

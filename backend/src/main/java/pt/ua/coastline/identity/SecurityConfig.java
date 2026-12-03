@@ -30,6 +30,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/me").authenticated()
                         .requestMatchers("/api/admin/**").hasRole(Role.ADMIN.name())
+                        .requestMatchers("/api/kpis/**")
+                                .hasAnyRole(Role.MUNICIPALITY_MANAGER.name(), Role.ADMIN.name())
                         .requestMatchers(HttpMethod.PUT, "/api/vehicles/*/status")
                                 .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name())
                         .requestMatchers("/api/trips/**", "/api/bookings/**").hasRole(Role.TOURIST.name())

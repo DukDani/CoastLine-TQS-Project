@@ -46,4 +46,32 @@ class TripRepositoryIT {
         assertThatThrownBy(() -> trips.saveAndFlush(new Trip("CB-001", "rui.viagem@example.com", NOW)))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
+
+    @Test
+    void tripHistoryIsScopedToTheTouristAndSortedByStartDescending() {
+        Trip old = trips.saveAndFlush(new Trip("CB-001", "ana.viagem@example.com", NOW));
+        old.finish(NOW.plusSeconds(1800));
+        trips.flush();
+        Trip recent = trips.saveAndFlush(new Trip("EB-001", "ana.viagem@example.com", NOW.plusSeconds(3600)));
+        Trip otherTourist = trips.saveAndFlush(new Trip("ES-001", "rui.viagem@example.com", NOW.plusSeconds(3600)));
+
+        assertThat(trips.findByUserEmailOrderByStartedAtDesc("ana.viagem@example.com"))
+                .extracting(Trip::getVehicleCode)
+                .containsExactly(recent.getVehicleCode(), old.getVehicleCode());
+        assertThat(trips.findByUserEmailOrderByStartedAtDesc("rui.viagem@example.com"))
+                .extracting(Trip::getVehicleCode)
+                .containsExactly(otherTourist.getVehicleCode());
+    }
+
+    @Test
+    void finishingATripPersistsItsEndTime() {
+        Trip trip = trips.saveAndFlush(new Trip("CB-001", "ana.viagem@example.com", NOW));
+        Instant endedAt = NOW.plusSeconds(3600);
+
+        trip.finish(endedAt);
+        trips.flush();
+
+        assertThat(trips.findById(trip.getId())).hasValueSatisfying(
+                found -> assertThat(found.getEndedAt()).isEqualTo(endedAt));
+    }
 }

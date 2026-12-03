@@ -23,3 +23,11 @@ api.interceptors.request.use((config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
+
+api.interceptors.response.use(undefined, (error: unknown) => {
+  if (axios.isAxiosError(error) && error.response?.status === 401 && getToken()) {
+    setToken(null)
+    window.dispatchEvent(new Event('coastline:session-expired'))
+  }
+  return Promise.reject(error)
+})

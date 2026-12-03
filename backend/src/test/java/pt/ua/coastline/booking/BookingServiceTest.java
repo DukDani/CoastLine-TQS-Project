@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -146,6 +147,29 @@ class BookingServiceTest {
 
         assertThatThrownBy(() -> service.book(ANA, request(START, END))).isInstanceOf(VehicleNotAvailableException.class);
         assertThat(vehicle.getStatus()).isEqualTo(status);
+    }
+
+    @Test
+    void aVehicleWithAReportedFaultCannotBeBooked() {
+        Vehicle vehicle = vehicle(VehicleStatus.AVAILABLE, 90);
+        vehicle.setFault("BRAKE_FAILURE");
+        when(vehicles.findByCodeForUpdate("UB-001")).thenReturn(Optional.of(vehicle));
+
+        assertThatThrownBy(() -> service.book(ANA, request(START, END)))
+                .isInstanceOf(VehicleNotAvailableException.class);
+        verify(bookings, never()).save(any(Booking.class));
+    }
+
+    @Test
+    void aTouristGetsOnlyTheirOwnReservationsInNewestStartOrder() {
+        Booking later = new Booking("UB-002", ANA, START.plusSeconds(3600), END.plusSeconds(3600));
+        Booking earlier = new Booking("UB-001", ANA, START, END);
+        when(bookings.findByUserEmailOrderByStartsAtDesc(ANA)).thenReturn(List.of(later, earlier));
+
+        List<BookingDto> result = service.list(ANA);
+
+        assertThat(result).extracting(BookingDto::vehicleCode).containsExactly("UB-002", "UB-001");
+        verify(bookings).findByUserEmailOrderByStartsAtDesc(ANA);
     }
 
     // ---- unlock

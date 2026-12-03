@@ -3,11 +3,14 @@ package pt.ua.coastline.trip;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.nullValue;
 
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -42,6 +45,49 @@ class TripControllerTest {
     }
 
     @Test
+    void aTouristGetsTheirTripHistory() throws Exception {
+        when(service.list("ana.viagem@example.com"))
+                .thenReturn(List.of(new TripDto(5L, "UB-001", Instant.parse("2026-12-05T10:00:00Z"), null)));
+
+        mvc.perform(get("/api/trips").with(tourist()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(5))
+                .andExpect(jsonPath("$[0].endedAt").value(nullValue()));
+    }
+
+    @Test
+    void aTouristCanFinishTheirTrip() throws Exception {
+        when(service.finish("ana.viagem@example.com", 5L)).thenReturn(new TripDto(
+                5L, "UB-001", Instant.parse("2026-12-05T10:00:00Z"), Instant.parse("2026-12-05T11:00:00Z")));
+
+        mvc.perform(post("/api/trips/5/end").with(tourist()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(5))
+                .andExpect(jsonPath("$.endedAt").value("2026-12-05T11:00:00Z"));
+    }
+
+    @Test
+    void onlyTheOwnerCanFinishATrip() throws Exception {
+        when(service.finish("ana.viagem@example.com", 5L)).thenThrow(new NotYourTripException(5L));
+
+        mvc.perform(post("/api/trips/5/end").with(tourist())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aTripThatAlreadyEndedIsAConflict() throws Exception {
+        when(service.finish("ana.viagem@example.com", 5L)).thenThrow(new TripAlreadyEndedException(5L));
+
+        mvc.perform(post("/api/trips/5/end").with(tourist())).andExpect(status().isConflict());
+    }
+
+    @Test
+    void anUnknownTripIsNotFound() throws Exception {
+        when(service.finish("ana.viagem@example.com", 5L)).thenThrow(new TripNotFoundException(5L));
+
+        mvc.perform(post("/api/trips/5/end").with(tourist())).andExpect(status().isNotFound());
+    }
+
+    @Test
     void aTouristUnlocksAVehicle() throws Exception {
         when(service.unlockNow("ana.viagem@example.com", "UB-001"))
                 .thenReturn(new TripDto(5L, "UB-001", Instant.parse("2026-12-05T10:00:00Z")));
@@ -56,6 +102,8 @@ class TripControllerTest {
     void withoutATokenTheRequestNeedsAuthentication() throws Exception {
         mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/trips")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/trips/5/end")).andExpect(status().isUnauthorized());
         verifyNoInteractions(service);
     }
 
@@ -63,6 +111,10 @@ class TripControllerTest {
     @EnumSource(value = Role.class, names = "TOURIST", mode = EnumSource.Mode.EXCLUDE)
     void anyOtherRoleIsForbidden(Role role) throws Exception {
         unlock(jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role.name()))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/trips").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role.name()))))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/trips/5/end").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role.name()))))
+                .andExpect(status().isForbidden());
         verifyNoInteractions(service);
     }
 

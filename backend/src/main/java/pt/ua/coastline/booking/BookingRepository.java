@@ -25,6 +25,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     List<Booking> findByVehicleCode(String vehicleCode);
 
+    List<Booking> findByUserEmailOrderByStartsAtDesc(String userEmail);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from Booking b where b.id = :id")
     Optional<Booking> findByIdForUpdate(@Param("id") Long id);

@@ -5,11 +5,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -53,6 +55,20 @@ class BookingControllerTest {
         return mvc.perform(post("/api/bookings/7/unlock").with(auth));
     }
 
+    private ResultActions list(RequestPostProcessor auth) throws Exception {
+        return mvc.perform(get("/api/bookings").with(auth));
+    }
+
+    @Test
+    void aTouristGetsTheirReservationHistory() throws Exception {
+        when(service.list(ANA)).thenReturn(List.of(new BookingDto(7L, "UB-001",
+                Instant.parse("2026-12-05T11:00:00Z"), Instant.parse("2026-12-05T12:00:00Z"), BookingStatus.BOOKED)));
+
+        list(tourist()).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(7))
+                .andExpect(jsonPath("$[0].vehicleCode").value("UB-001"));
+    }
+
     @Test
     void aTouristBooksAVehicle() throws Exception {
         when(service.book(eq(ANA), any(BookingRequest.class))).thenReturn(new BookingDto(7L, "UB-001",
@@ -77,6 +93,7 @@ class BookingControllerTest {
         mvc.perform(post("/api/bookings").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/bookings/7/unlock")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/bookings")).andExpect(status().isUnauthorized());
         verifyNoInteractions(service);
     }
 
@@ -87,6 +104,7 @@ class BookingControllerTest {
 
         book(other).andExpect(status().isForbidden());
         unlock(other).andExpect(status().isForbidden());
+        list(other).andExpect(status().isForbidden());
         verifyNoInteractions(service);
     }
 

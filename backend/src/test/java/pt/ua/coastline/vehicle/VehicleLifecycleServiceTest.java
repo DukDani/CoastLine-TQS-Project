@@ -73,4 +73,17 @@ class VehicleLifecycleServiceTest {
                 .isInstanceOf(VehicleNotFoundException.class)
                 .hasMessageContaining("EB-404");
     }
+
+    @Test
+    void returningAVehicleToAvailableClearsItsResolvedFault() {
+        vehicle.setStatus(VehicleStatus.MAINTENANCE);
+        vehicle.setFault("BRAKE_FAILURE");
+        when(repository.findByCode("EB-001")).thenReturn(Optional.of(vehicle));
+
+        VehicleDto result = service.changeStatus("EB-001", VehicleStatus.AVAILABLE);
+
+        assertThat(result.status()).isEqualTo(VehicleStatus.AVAILABLE);
+        assertThat(result.fault()).isNull();
+        assertThat(vehicle.getFault()).isNull();
+    }
 }

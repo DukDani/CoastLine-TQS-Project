@@ -39,4 +39,11 @@ public class Trip {
         this.userEmail = userEmail;
         this.startedAt = startedAt;
     }
+
+    public void finish(Instant endedAt) {
+        if (this.endedAt != null) {
+            throw new IllegalStateException("Trip " + id + " has already ended");
+        }
+        this.endedAt = endedAt;
+    }
 }

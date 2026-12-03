@@ -1,5 +1,6 @@
 package pt.ua.coastline.telemetry.domain;
 
+import java.time.Instant;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -43,9 +44,15 @@ public class TelemetryService implements TelemetryHandler {
             vehicle.setHubCode(reading.hubCode());
         }
         vehicle.setLastTelemetryAt(reading.timestamp());
+        if (reading.hasFault()) {
+            vehicle.setFault(reading.fault());
+        }
 
         if (vehicle.getStatus() == VehicleStatus.AVAILABLE
                 && (reading.hasFault() || vehicle.getBatteryLevel() < lowBatteryThreshold)) {
+            repository.recordStatusChange(
+                    vehicle.getCode(), vehicle.getStatus().name(), VehicleStatus.MAINTENANCE.name(),
+                    "TRANSITION", Instant.now());
             vehicle.setStatus(VehicleStatus.MAINTENANCE);
             log.info("Vehicle {} moved to MAINTENANCE (battery={}, fault={})",
                     vehicle.getCode(), vehicle.getBatteryLevel(), reading.fault());

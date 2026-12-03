@@ -85,4 +85,16 @@ class BookingRepositoryIT {
         assertThat(vehicles.findByCodeForUpdate("CB-001")).isPresent();
         assertThat(vehicles.findByCodeForUpdate("XX-999")).isEmpty();
     }
+
+    @Test
+    void reservationHistoryIsScopedToTheTouristAndSortedByStartDescending() {
+        Booking old = new Booking("CB-001", "ana.viagem@example.com", TEN, ELEVEN);
+        Booking recent = new Booking("EB-001", "ana.viagem@example.com", ELEVEN, ELEVEN.plusSeconds(3600));
+        Booking otherTourist = new Booking("ES-001", "rui.viagem@example.com", ELEVEN, ELEVEN.plusSeconds(3600));
+        bookings.saveAllAndFlush(List.of(old, recent, otherTourist));
+
+        assertThat(bookings.findByUserEmailOrderByStartsAtDesc("ana.viagem@example.com"))
+                .extracting(Booking::getVehicleCode)
+                .containsExactly("EB-001", "CB-001");
+    }
 }

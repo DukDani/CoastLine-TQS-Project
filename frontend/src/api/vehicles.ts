@@ -18,6 +18,7 @@ export interface Vehicle {
   locked: boolean
   hubCode: string | null
   lastTelemetryAt: string | null
+  fault?: string | null
 }
 
 export async function getVehicles(): Promise<Vehicle[]> {
