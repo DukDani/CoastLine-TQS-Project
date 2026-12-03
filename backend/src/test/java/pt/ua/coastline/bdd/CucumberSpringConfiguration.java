@@ -6,7 +6,10 @@ import org.springframework.context.annotation.Import;
 import pt.ua.coastline.TestcontainersConfiguration;
 
 @CucumberContextConfiguration
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// the booking expiry job runs only when a scenario asks for it, not in the background (BR11 scenarios)
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "coastline.booking.expiry-check-interval=PT24H")
 @Import(TestcontainersConfiguration.class)
 public class CucumberSpringConfiguration {
 }

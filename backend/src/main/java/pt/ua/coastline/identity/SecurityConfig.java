@@ -14,8 +14,9 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * Stateless API secured with bearer JWTs (issued by {@link TokenService}).
- * Per-role rules (US1.2): operator actions need OPERATOR or ADMIN, account administration needs ADMIN; without a
- * token the answer is 401, with a token of another role 403. Reading the fleet, signing up and logging in stay open.
+ * Per-role rules (US1.2): operator actions need OPERATOR or ADMIN, account administration needs ADMIN, and
+ * unlocking or booking a vehicle (US3.2) needs TOURIST; without a token the answer is 401, with a token of
+ * another role 403. Reading the fleet, signing up and logging in stay open.
  * CSRF protection is off because no cookies or sessions are used.
  */
 @Configuration
@@ -31,6 +32,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/**").hasRole(Role.ADMIN.name())
                         .requestMatchers(HttpMethod.PUT, "/api/vehicles/*/status")
                                 .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name())
+                        .requestMatchers("/api/trips/**", "/api/bookings/**").hasRole(Role.TOURIST.name())
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
         return http.build();
