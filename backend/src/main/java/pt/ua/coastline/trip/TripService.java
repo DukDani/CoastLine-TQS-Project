@@ -1,0 +1,72 @@
+package pt.ua.coastline.trip;
+
+import java.time.Clock;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import pt.ua.coastline.vehicle.Vehicle;
+import pt.ua.coastline.vehicle.VehicleNotFoundException;
+import pt.ua.coastline.vehicle.VehicleRepository;
+import pt.ua.coastline.vehicle.VehicleStatus;
+
+/** US3.2: unlocking a vehicle starts a trip. BR9: one active trip per tourist; BR2: minimum battery. */
+@Service
+public class TripService {
+
+    private final VehicleRepository vehicles;
+    private final TripRepository trips;
+    private final Clock clock;
+    private final int minBattery;
+
+    public TripService(
+            VehicleRepository vehicles,
+            TripRepository trips,
+            Clock clock,
+            @Value("${coastline.telemetry.low-battery-threshold:15}") int minBattery) {
+        this.vehicles = vehicles;
+        this.trips = trips;
+        this.clock = clock;
+        this.minBattery = minBattery;
+    }
+
+    /** Unlock now: the vehicle must be AVAILABLE (a reserved one is kept for the person who booked it). */
+    @Transactional
+    public TripDto unlockNow(String userEmail, String vehicleCode) {
+        // the row lock makes two tourists racing for the same vehicle take turns: the second sees IN_USE
+        Vehicle vehicle = vehicles.findByCodeForUpdate(vehicleCode)
+                .orElseThrow(() -> new VehicleNotFoundException(vehicleCode));
+        if (vehicle.getStatus() != VehicleStatus.AVAILABLE) {
+            throw new VehicleNotAvailableException(vehicleCode);
+        }
+        return start(userEmail, vehicle);
+    }
+
+    /**
+     * Starts the trip for a vehicle that the caller has locked. Both ways in (unlock now, unlock a booking) end
+     * here, so the rules every trip needs are checked once: BR9, a BR13 transition (available or reserved to in
+     * use) and BR2. Telemetry only moves an AVAILABLE vehicle to maintenance, so a reserved one can have fallen
+     * below the minimum battery since it was booked.
+     */
+    @Transactional
+    public TripDto start(String userEmail, Vehicle vehicle) {
+        if (trips.existsByUserEmailAndEndedAtIsNull(userEmail)) {
+            throw new ActiveTripException(userEmail);
+        }
+        if (!vehicle.getStatus().canTransitionTo(VehicleStatus.IN_USE)) {
+            throw new VehicleNotAvailableException(vehicle.getCode());
+        }
+        if (vehicle.getBatteryLevel() < minBattery) {
+            throw new VehicleNotAvailableException(vehicle.getCode());
+        }
+        vehicle.setStatus(VehicleStatus.IN_USE);
+        vehicle.setLocked(false);
+        try {
+            // flush here so the database's unique active-trip indexes are checked inside this try
+            return TripDto.from(trips.saveAndFlush(new Trip(vehicle.getCode(), userEmail, clock.instant())));
+        } catch (DataIntegrityViolationException e) {
+            // two unlocks by the same tourist at the same time: the database decides, the loser gets BR9's answer
+            throw new ActiveTripException(userEmail);
+        }
+    }
+}
