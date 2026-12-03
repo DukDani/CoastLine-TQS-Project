@@ -41,6 +41,20 @@ class AppUserRepositoryIT {
     }
 
     @Test
+    void persistsAnAdminWithoutBirthDateAndARoleChange() {
+        repository.saveAndFlush(new AppUser("admin@example.com", HASH, null, Role.ADMIN));
+        AppUser rita = repository.saveAndFlush(new AppUser("rita@example.com", HASH, BIRTH_DATE, Role.TOURIST));
+
+        rita.assignRole(Role.OPERATOR);
+        repository.saveAndFlush(rita);
+
+        assertThat(repository.findByEmail("admin@example.com"))
+                .hasValueSatisfying(admin -> assertThat(admin.getBirthDate()).isNull());
+        assertThat(repository.findByEmail("rita@example.com"))
+                .hasValueSatisfying(user -> assertThat(user.getRole()).isEqualTo(Role.OPERATOR));
+    }
+
+    @Test
     void databaseRefusesTheSameEmailInAnotherCase() {
         repository.saveAndFlush(new AppUser("rui@example.com", HASH, BIRTH_DATE, Role.TOURIST));
 

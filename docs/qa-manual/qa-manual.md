@@ -167,7 +167,8 @@ I1 baseline (`main` at the walking skeleton and the I1 report), are below. All t
 
 - **Secrets.** Never committed. Local settings come from environment variables; `.env.example` lists names and
   safe development defaults. The access-token signing key (`JWT_SECRET`) exists only in the deployment VM's
-  `.env`; without it the backend generates a random key at startup. The CI workflow declares minimal permissions (`contents: read`, `checks: write`,
+  `.env`; without it the backend generates a random key at startup. The first admin account comes from
+  `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the same `.env`, never from a migration or seed file. The CI workflow declares minimal permissions (`contents: read`, `checks: write`,
   `pull-requests: read`).
 - **Dependencies.** Dependabot opens update pull requests for Maven, npm, Docker base images and GitHub Actions;
   they go through the same CI and review as any other change.
@@ -177,9 +178,15 @@ I1 baseline (`main` at the walking skeleton and the I1 report), are below. All t
   (HS256, 1 hour) that carries the account's role; there are no sessions or cookies, so CSRF protection is off.
   A wrong password and an unknown email give the same 401 message and take about the same time, so the API
   does not reveal which emails are registered.
-- **Access control.** Roles (tourist, operator, technician, municipality manager, admin) arrive with US1.2.
-  Until then only `/api/auth/me` needs a token. From US1.2 on, every endpoint has at least one test that checks
-  it refuses a user without the right role.
+- **Access control (US1.2).** Roles are tourist, operator, technician, municipality manager and admin. The rules
+  live in one place (`SecurityConfig`): operator actions need operator or admin, account administration needs
+  admin; without a token the API answers 401, with another role 403. Only an admin assigns roles; the admin role
+  cannot be handed out through the API and an admin's role cannot be changed, so the platform keeps its admin.
+  A new role applies from the user's next login, because it travels inside the token (valid for at most 1 hour).
+  The web UI hides controls a role cannot use, but the backend is what enforces the rules.
+- **Access-control tests.** Every protected endpoint has a web-slice test for 401 without a token and 403 for each
+  role that must be refused, plus a Gherkin scenario (`user_roles.feature`, CL-40) that logs in through the API
+  and checks the same rules end to end.
 - **Data and AI.** Only synthetic data in tests and in prompts sent to AI tools (section 6.1).
 - **Open items.** CL-13 added no security checks beyond the SonarCloud gate and Dependabot. A threat analysis
   is still open.

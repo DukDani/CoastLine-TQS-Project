@@ -1,8 +1,9 @@
-import { Activity, Bike, ChevronRight, LogOut, UserRound } from 'lucide-react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Activity, Bike, ChevronRight, LogOut, UsersRound, UserRound } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { isAdmin, roleLabel } from '../auth/roles'
 import { useAuth } from '../auth/useAuth'
 
-/** Logged-in email and log out, or the links to log in and sign up (US1.1). */
+/** Logged-in email and role, and log out; or the links to log in and sign up (US1.1, US1.2). */
 function AccountMenu() {
   const { account, loading, logOut } = useAuth()
   if (loading) return null
@@ -18,6 +19,9 @@ function AccountMenu() {
     <div className="ml-3 flex items-center gap-2 text-xs font-medium text-slate-600">
       <UserRound className="h-4 w-4 text-slate-400" aria-hidden="true" />
       <span className="hidden max-w-48 truncate sm:inline" title={account.email}>{account.email}</span>
+      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+        {roleLabel[account.role]}
+      </span>
       <button type="button" onClick={logOut} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 hover:bg-slate-100" aria-label="Log out">
         <LogOut className="h-4 w-4" aria-hidden="true" />
         <span className="hidden sm:inline">Log out</span>
@@ -26,7 +30,12 @@ function AccountMenu() {
   )
 }
 
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${isActive ? 'bg-sky-400/15 font-semibold text-sky-200 ring-1 ring-inset ring-sky-300/15' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`
+
 export default function Layout() {
+  const { account } = useAuth()
+  const { pathname } = useLocation()
   return (
     <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-slate-800 bg-[#101b2b] text-white lg:flex">
@@ -43,15 +52,18 @@ export default function Layout() {
         <div className="px-4 pt-8">
           <p className="px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Workspace</p>
           <nav className="mt-3 space-y-1" aria-label="Main navigation">
-            <NavLink
-              to="/"
-              end
-              className={({ isActive }) => `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${isActive ? 'bg-sky-400/15 font-semibold text-sky-200 ring-1 ring-inset ring-sky-300/15' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}
-            >
+            <NavLink to="/" end className={navLinkClass}>
               <Bike className="h-4 w-4" aria-hidden="true" />
               Fleet overview
               <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
             </NavLink>
+            {isAdmin(account) && (
+              <NavLink to="/accounts" className={navLinkClass}>
+                <UsersRound className="h-4 w-4" aria-hidden="true" />
+                Accounts
+                <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
+              </NavLink>
+            )}
           </nav>
         </div>
 
@@ -75,7 +87,12 @@ export default function Layout() {
             </span>
             CoastLine
           </NavLink>
-          <div className="hidden text-xs text-slate-500 lg:block">Operations <span className="mx-2 text-slate-300">/</span> Fleet</div>
+          <div className="hidden text-xs text-slate-500 lg:block">Operations <span className="mx-2 text-slate-300">/</span> {pathname === '/accounts' ? 'Accounts' : 'Fleet'}</div>
+          {isAdmin(account) && (
+            <NavLink to="/accounts" className="ml-3 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 lg:hidden">
+              Accounts
+            </NavLink>
+          )}
           <div className="ml-auto flex items-center gap-2.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm">
             <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
             Online
@@ -85,9 +102,11 @@ export default function Layout() {
 
         <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-9 lg:py-9">
           <Outlet />
-          <footer className="mt-8 border-t border-slate-200/80 pt-4 text-[11px] text-slate-400">
-            Fleet data refreshes automatically.
-          </footer>
+          {pathname === '/' && (
+            <footer className="mt-8 border-t border-slate-200/80 pt-4 text-[11px] text-slate-400">
+              Fleet data refreshes automatically.
+            </footer>
+          )}
         </main>
       </div>
     </div>

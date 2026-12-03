@@ -31,7 +31,8 @@ public class AppUser {
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
 
-    @Column(name = "birth_date", nullable = false)
+    /** Set for everyone who signs up (BR1); empty for the admin created from configuration. */
+    @Column(name = "birth_date")
     private LocalDate birthDate;
 
     @Enumerated(EnumType.STRING)
@@ -47,6 +48,11 @@ public class AppUser {
         this.birthDate = birthDate;
         this.role = role;
         this.createdAt = Instant.now();
+    }
+
+    /** US1.2: only {@link RoleAssignmentService} calls this, after checking who may get which role. */
+    void assignRole(Role role) {
+        this.role = role;
     }
 
     /** Emails are unique ignoring case and surrounding spaces; the table enforces the lower-case form. */
