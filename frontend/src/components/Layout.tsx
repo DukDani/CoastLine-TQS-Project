@@ -1,6 +1,6 @@
-import { Activity, Bike, ChevronRight, LogOut, UsersRound, UserRound } from 'lucide-react'
+import { Activity, Bike, ChartNoAxesCombined, ChevronRight, LogOut, UsersRound, UserRound } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { isAdmin, roleLabel } from '../auth/roles'
+import { canViewKpis, isAdmin, roleLabel } from '../auth/roles'
 import { useAuth } from '../auth/useAuth'
 
 /** Logged-in email and role, and log out; or the links to log in and sign up (US1.1, US1.2). */
@@ -64,6 +64,13 @@ export default function Layout() {
                 <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
               </NavLink>
             )}
+            {canViewKpis(account) && (
+              <NavLink to="/kpis" className={navLinkClass}>
+                <ChartNoAxesCombined className="h-4 w-4" aria-hidden="true" />
+                KPIs & monitoring
+                <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
+              </NavLink>
+            )}
           </nav>
         </div>
 
@@ -87,10 +94,15 @@ export default function Layout() {
             </span>
             CoastLine
           </NavLink>
-          <div className="hidden text-xs text-slate-500 lg:block">Operations <span className="mx-2 text-slate-300">/</span> {pathname === '/accounts' ? 'Accounts' : 'Fleet'}</div>
+          <div className="hidden text-xs text-slate-500 lg:block">Operations <span className="mx-2 text-slate-300">/</span> {pathname === '/accounts' ? 'Accounts' : pathname === '/kpis' ? 'KPIs & monitoring' : 'Fleet'}</div>
           {isAdmin(account) && (
             <NavLink to="/accounts" className="ml-3 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 lg:hidden">
               Accounts
+            </NavLink>
+          )}
+          {canViewKpis(account) && (
+            <NavLink to="/kpis" className="ml-2 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 lg:hidden">
+              KPIs
             </NavLink>
           )}
           <div className="ml-auto flex items-center gap-2.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm">

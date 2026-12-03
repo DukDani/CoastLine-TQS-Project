@@ -265,6 +265,16 @@ deployment view of the Product Specification.
   histogram for the p95 and 5xx-rate checks. The AMQP adapter records `coastline.telemetry.lag` in seconds
   from message timestamp to completed vehicle-state update, also with a Prometheus histogram. Both are
   exposed at `/actuator/prometheus` for US8.1 and the SLO checks.
+- **US8.1 KPI report.** `/api/kpis?from=YYYY-MM-DD&to=YYYY-MM-DD&season=CUSTOM` returns fleet-time
+  utilization and availability, completed trips per day, average completed maintenance time, and the SLO
+  measurements. The endpoint permits only municipality managers and admins; other authenticated roles get
+  403. Vehicle state changes are recorded in `vehicle_status_history` (Flyway V6); the migration snapshot
+  marks the earliest date from which historical fleet KPIs can be calculated. Earlier periods return no
+  business values instead of estimates. The default availability target is 97 %, configurable through
+  `coastline.kpis.availability-target-percent` (the illustrative high-season SLA in Product Specification S4).
+  The season selector labels the requested date interval; date bounds determine the actual calculation.
+  Booking latency and error rate are restricted to valid `POST /api/bookings` requests, while telemetry
+  lag covers processed readings. Both are accumulated since the backend started and exposed as p95 values.
 - **No weakened tests.** A test is never disabled, skipped or deleted to make a build pass; `@Disabled` needs a
   linked Jira issue.
 - **Synthetic data.** Fictional hubs and vehicle codes only; test accounts use `example.com` addresses.

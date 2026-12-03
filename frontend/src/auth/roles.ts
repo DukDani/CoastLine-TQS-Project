@@ -12,6 +12,10 @@ export function isAdmin(account: Account | null): boolean {
   return account?.role === 'ADMIN'
 }
 
+export function canViewKpis(account: Account | null): boolean {
+  return account?.role === 'MUNICIPALITY_MANAGER' || account?.role === 'ADMIN'
+}
+
 /** Roles an admin can hand out; ADMIN itself never is (backend answers 400). */
 export const assignableRoles: Role[] = ['TOURIST', 'OPERATOR', 'TECHNICIAN', 'MUNICIPALITY_MANAGER']
 

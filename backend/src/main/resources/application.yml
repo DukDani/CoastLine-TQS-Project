@@ -30,6 +30,9 @@ management:
       percentiles-histogram:
         coastline.telemetry.lag: true
         http.server.requests: true
+      percentiles:
+        coastline.telemetry.lag: 0.95
+        http.server.requests: 0.95
   endpoints:
     web:
       exposure:
@@ -49,6 +52,12 @@ coastline:
     queue: coastline.telemetry
     routing-key: vehicle.*.telemetry
     low-battery-threshold: 15
+  slo:
+    booking-p95-target-ms: 500
+    booking-error-rate-target-percent: 1
+    telemetry-lag-p95-target-seconds: 5
+  kpis:
+    availability-target-percent: 97
   security:
     # HS256 key for access tokens, at least 32 bytes. Set JWT_SECRET in production (the VM's .env);
     # left empty, a random key is generated at startup (tokens do not survive a restart).

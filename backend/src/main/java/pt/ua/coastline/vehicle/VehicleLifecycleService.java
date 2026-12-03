@@ -1,5 +1,6 @@
 package pt.ua.coastline.vehicle;
 
+import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,7 +21,9 @@ public class VehicleLifecycleService {
         if (!vehicle.getStatus().canOperatorTransitionTo(target)) {
             throw new InvalidStatusTransitionException(code, vehicle.getStatus(), target);
         }
+        VehicleStatus previous = vehicle.getStatus();
         vehicle.setStatus(target);
+        repository.recordStatusChange(code, previous.name(), target.name(), "TRANSITION", Instant.now());
         return VehicleDto.from(vehicle);
     }
 }
