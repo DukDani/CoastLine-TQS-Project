@@ -57,7 +57,16 @@ composition, so until then the QA duties are shared and the Team Coordinator mak
 
 The backlog lives in Jira (project key `CL`). Work is organised as epics (E1 to E8 in the Product
 Specification), user stories (`US1.1` and so on) and tasks, all identified by a Jira key such as `CL-43`.
-Each iteration is a Jira sprint (Iteration 2 is the current one).
+Each iteration is a Jira sprint (Iteration 3 is the current one).
+
+**Work is distributed by user story.** Each story has one owner (the Jira assignee), who delivers it
+end to end: endpoints, persistence, UI, Gherkin scenarios, unit, integration and end-to-end tests, and
+any seed data it needs. Owners take whole epics where possible, so team members work in separate modules
+and each person's contribution can be traced through their stories. Sub-tasks may split a story so a
+teammate can help, but the owner stays responsible for its Definition of Done. Tasks are used only for
+cross-cutting work with a single owner, such as CI/CD, load tests, the reports and the presentation.
+Generic tasks that just grouped stories (for example "Complete REST API" or "Integration tests") were
+closed in Iteration 3 because each story's Definition of Done already covers them.
 
 1. A story or task is picked from the sprint and moved to *In Progress*.
 2. The branch is created from `main` with the Jira key first: `CL-43-see-available-vehicles`.
