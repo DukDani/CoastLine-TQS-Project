@@ -247,7 +247,7 @@ deployment view of the Product Specification.
 | Web slice | Controller, validation, error mapping and access rules with `@WebMvcTest` and MockMvc. Every slice loads the application's real security rules (`AppSecurityTestAutoConfiguration`) | `*ControllerTest.java` | `./mvnw test`, CI |
 | Integration | Adapters and persistence against real PostgreSQL and RabbitMQ (Testcontainers, Awaitility) | `*IT.java` | `./mvnw verify`, CI |
 | Acceptance (BDD) | Whole backend through the REST API, scenarios in Gherkin (Cucumber) | `src/test/resources/features/*.feature`, steps in `pt.ua.coastline.bdd` | `./mvnw verify`, CI |
-| End to end | Browser against the running stack (Playwright or Selenium) | From I4 | Separate workflow |
+| End to end | Browser against the running stack (Playwright, chosen in CL-72) | `e2e/tests/*.spec.ts` | Separate workflow `e2e.yml` (on demand, nightly, PRs that touch `e2e/`) |
 | Performance | Named k6 scenarios and thresholds committed in Product Specification 4.2 | Executed from I4 | Separate workflow |
 
 ## Principles
@@ -268,7 +268,7 @@ deployment view of the Product Specification.
 - **US8.1 KPI report.** `/api/kpis?from=YYYY-MM-DD&to=YYYY-MM-DD&season=CUSTOM` returns fleet-time
   utilization and availability, completed trips per day, average completed maintenance time, and the SLO
   measurements. The endpoint permits only municipality managers and admins; other authenticated roles get
-  403. Vehicle state changes are recorded in `vehicle_status_history` (Flyway V6); the migration snapshot
+  403. Vehicle state changes are recorded in `vehicle_status_history` (Flyway V7); the migration snapshot
   marks the earliest date from which historical fleet KPIs can be calculated. Earlier periods return no
   business values instead of estimates. The default availability target is 97 %, configurable through
   `coastline.kpis.availability-target-percent` (the illustrative high-season SLA in Product Specification S4).

@@ -329,7 +329,11 @@ export default function FleetPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-4"><StatusBadge status={vehicle.status} /></td>
+                      <td className="px-4 py-4">
+                        <div className="space-y-1.5"><StatusBadge status={vehicle.status} />
+                          {vehicle.fault && <p className="max-w-40 truncate text-[10px] font-medium text-rose-700" title={vehicle.fault}>Fault reported</p>}
+                        </div>
+                      </td>
                       <td className="px-4 py-4"><BatteryLevel level={vehicle.batteryLevel} /></td>
                       <td className="px-4 py-4">
                         <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
@@ -365,7 +369,8 @@ export default function FleetPage() {
                     </div>
                     <StatusBadge status={vehicle.status} />
                   </div>
-                  <div className="mt-4 space-y-3 border-t border-slate-100 pt-3">
+                    <div className="mt-4 space-y-3 border-t border-slate-100 pt-3">
+                      {vehicle.fault && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800" title={vehicle.fault}>Fault reported: {vehicle.fault}</p>}
                     <div className="flex items-center justify-between gap-4">
                       <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
                         <MapPin className="h-3.5 w-3.5" aria-hidden="true" />{vehicle.hubCode ?? 'Away from hub'}

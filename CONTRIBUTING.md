@@ -26,7 +26,7 @@
 | Unit | `*Test.java` | `./mvnw test` and CI |
 | Integration (Testcontainers) | `*IT.java` | `./mvnw verify` and CI |
 | BDD (Cucumber) | `src/test/resources/features/*.feature` | `./mvnw verify` and CI |
-| E2E (Playwright/Selenium) | _from I4_ | separate workflow, not on every build |
+| E2E (Playwright) | `e2e/tests/*.spec.ts` | separate workflow (`e2e.yml`), not on every build |
 
 ## Review checklist
 

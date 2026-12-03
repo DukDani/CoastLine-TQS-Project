@@ -1,0 +1,49 @@
+package pt.ua.coastline.trip;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/** A tourist riding a vehicle. It is active while {@code endedAt} is empty (ending it is US3.3). */
+@Entity
+@Table(name = "trip")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Trip {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "vehicle_code", nullable = false, length = 32)
+    private String vehicleCode;
+
+    @Column(name = "user_email", nullable = false, length = 254)
+    private String userEmail;
+
+    @Column(name = "started_at", nullable = false)
+    private Instant startedAt;
+
+    @Column(name = "ended_at")
+    private Instant endedAt;
+
+    public Trip(String vehicleCode, String userEmail, Instant startedAt) {
+        this.vehicleCode = vehicleCode;
+        this.userEmail = userEmail;
+        this.startedAt = startedAt;
+    }
+
+    public void finish(Instant endedAt) {
+        if (this.endedAt != null) {
+            throw new IllegalStateException("Trip " + id + " has already ended");
+        }
+        this.endedAt = endedAt;
+    }
+}

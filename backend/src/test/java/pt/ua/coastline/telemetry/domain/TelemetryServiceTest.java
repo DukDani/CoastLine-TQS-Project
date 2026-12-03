@@ -89,6 +89,17 @@ class TelemetryServiceTest {
     }
 
     @Test
+    void aFaultOnAnInUseVehicleIsStoredWithoutInterruptingTheTrip() {
+        vehicle.setStatus(VehicleStatus.IN_USE);
+        when(repository.findByCode("EB-001")).thenReturn(Optional.of(vehicle));
+
+        service.handle(reading(T0, 80, null, "BRAKE_FAILURE"));
+
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.IN_USE);
+        assertThat(vehicle.getFault()).isEqualTo("BRAKE_FAILURE");
+    }
+
+    @Test
     void outOfOrderReadingIsIgnored() {
         vehicle.setLastTelemetryAt(T0);
         vehicle.setBatteryLevel(50);

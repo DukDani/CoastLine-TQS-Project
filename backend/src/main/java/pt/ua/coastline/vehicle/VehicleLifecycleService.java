@@ -23,6 +23,9 @@ public class VehicleLifecycleService {
         }
         VehicleStatus previous = vehicle.getStatus();
         vehicle.setStatus(target);
+        if (previous == VehicleStatus.MAINTENANCE && target == VehicleStatus.AVAILABLE) {
+            vehicle.setFault(null);
+        }
         repository.recordStatusChange(code, previous.name(), target.name(), "TRANSITION", Instant.now());
         return VehicleDto.from(vehicle);
     }

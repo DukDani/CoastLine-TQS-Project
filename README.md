@@ -135,4 +135,20 @@ no account has that email yet; an existing account is never changed. Without bot
 Set them in your local `.env` (see [`.env.example`](.env.example)) to try the Accounts page, and never commit real
 values.
 
+### Vehicle rentals and trips (US3.2)
+
+| Endpoint | Who | What it does |
+|---|---|---|
+| `GET /api/vehicles/available?hub=HUB-CENTRO&type=E_BIKE` | Public | Lists available vehicles, optionally filtered by hub and type |
+| `POST /api/trips` | Tourist | Starts a trip immediately; body: `{"vehicleCode":"EB-001"}` |
+| `GET /api/trips` | Tourist | Lists only the caller's trip history, newest first |
+| `POST /api/trips/{id}/end` | Tourist | Ends the caller's active trip and locks the vehicle |
+| `POST /api/bookings` | Tourist | Reserves a vehicle for a future interval |
+| `GET /api/bookings` | Tourist | Lists only the caller's reservations, including expired and unlocked ones |
+| `POST /api/bookings/{id}/unlock` | Tourist | Starts a trip from the caller's reservation during its unlock window |
+
+Trip and booking endpoints require a tourist bearer token. A trip end moves a healthy vehicle to `AVAILABLE`;
+low battery or a reported fault moves it to `MAINTENANCE`. The web UI shows a tourist's reservation and trip
+history across reloads. End-of-trip hub-distance and capacity rules (BR3/BR4) remain outside this endpoint.
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [AGENTS.md](AGENTS.md) for AI agent instructions.

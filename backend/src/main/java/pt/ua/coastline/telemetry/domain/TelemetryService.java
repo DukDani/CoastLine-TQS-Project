@@ -44,6 +44,9 @@ public class TelemetryService implements TelemetryHandler {
             vehicle.setHubCode(reading.hubCode());
         }
         vehicle.setLastTelemetryAt(reading.timestamp());
+        if (reading.hasFault()) {
+            vehicle.setFault(reading.fault());
+        }
 
         if (vehicle.getStatus() == VehicleStatus.AVAILABLE
                 && (reading.hasFault() || vehicle.getBatteryLevel() < lowBatteryThreshold)) {
