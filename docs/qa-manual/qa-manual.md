@@ -247,7 +247,7 @@ deployment view of the Product Specification.
 | Web slice | Controller, validation, error mapping and access rules with `@WebMvcTest` and MockMvc. Every slice loads the application's real security rules (`AppSecurityTestAutoConfiguration`) | `*ControllerTest.java` | `./mvnw test`, CI |
 | Integration | Adapters and persistence against real PostgreSQL and RabbitMQ (Testcontainers, Awaitility) | `*IT.java` | `./mvnw verify`, CI |
 | Acceptance (BDD) | Whole backend through the REST API, scenarios in Gherkin (Cucumber) | `src/test/resources/features/*.feature`, steps in `pt.ua.coastline.bdd` | `./mvnw verify`, CI |
-| End to end | Browser against the running stack (Playwright or Selenium) | From I4 | Separate workflow |
+| End to end | Browser against the running stack (Playwright, chosen in CL-72) | `e2e/tests/*.spec.ts` | Separate workflow `e2e.yml` (on demand, nightly, PRs that touch `e2e/`) |
 | Performance | Named k6 scenarios and thresholds committed in Product Specification 4.2 | Executed from I4 | Separate workflow |
 
 ## Principles
