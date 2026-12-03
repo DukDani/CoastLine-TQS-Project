@@ -61,8 +61,12 @@ public class TripService {
                 || (vehicle.getFault() != null && !vehicle.getFault().isBlank())) {
             throw new VehicleNotAvailableException(vehicle.getCode());
         }
+        VehicleStatus previous = vehicle.getStatus();
         vehicle.setStatus(VehicleStatus.IN_USE);
         vehicle.setLocked(false);
+        // US8.1: utilization is the time spent IN_USE, so the start of every trip goes into the history
+        vehicles.recordStatusChange(vehicle.getCode(), previous.name(), VehicleStatus.IN_USE.name(), "TRANSITION",
+                clock.instant());
         try {
             // flush here so the database's unique active-trip indexes are checked inside this try
             return TripDto.from(trips.saveAndFlush(new Trip(vehicle.getCode(), userEmail, clock.instant())));

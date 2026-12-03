@@ -58,6 +58,9 @@ public class BookingService {
                 new Booking(vehicle.getCode(), userEmail, request.startsAt(), request.endsAt()));
         if (vehicle.getStatus() == VehicleStatus.AVAILABLE) {
             vehicle.setStatus(VehicleStatus.RESERVED);
+            // US8.1: a reserved vehicle is not available, so the KPI history needs this change too
+            vehicles.recordStatusChange(vehicle.getCode(), VehicleStatus.AVAILABLE.name(),
+                    VehicleStatus.RESERVED.name(), "TRANSITION", clock.instant());
         }
         return BookingDto.from(booking);
     }

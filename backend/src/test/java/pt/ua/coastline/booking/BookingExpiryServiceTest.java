@@ -1,6 +1,9 @@
 package pt.ua.coastline.booking;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -62,6 +65,7 @@ class BookingExpiryServiceTest {
         assertThat(service.expireOverdue()).isEqualTo(1);
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.EXPIRED);
         assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+        verify(vehicles).recordStatusChange("UB-001", "RESERVED", "AVAILABLE", "TRANSITION", NOW);
     }
 
     @Test
@@ -76,6 +80,7 @@ class BookingExpiryServiceTest {
 
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.EXPIRED);
         assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.RESERVED);
+        verify(vehicles, never()).recordStatusChange(any(), any(), any(), any(), any());
     }
 
     @Test

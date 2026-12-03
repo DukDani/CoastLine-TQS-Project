@@ -188,14 +188,17 @@ I1 baseline (`main` at the walking skeleton and the I1 report), are below. All t
   A wrong password and an unknown email give the same 401 message and take about the same time, so the API
   does not reveal which emails are registered.
 - **Access control (US1.2).** Roles are tourist, operator, technician, municipality manager and admin. The rules
-  live in one place (`SecurityConfig`): operator actions need operator or admin, account administration needs
-  admin; without a token the API answers 401, with another role 403. Only an admin assigns roles; the admin role
+  live in one place (`SecurityConfig`): operator actions (changing a vehicle's state, registering hubs and
+  vehicles) need operator or admin, account administration needs admin, the KPI report needs municipality
+  manager or admin, and trips and bookings need a tourist; without a token the API answers 401, with another
+  role 403. Only an admin assigns roles; the admin role
   cannot be handed out through the API and an admin's role cannot be changed, so the platform keeps its admin.
   A new role applies from the user's next login, because it travels inside the token (valid for at most 1 hour).
   The web UI hides controls a role cannot use, but the backend is what enforces the rules.
 - **Access-control tests.** Every protected endpoint has a web-slice test for 401 without a token and 403 for each
-  role that must be refused, plus a Gherkin scenario (`user_roles.feature`, CL-40) that logs in through the API
-  and checks the same rules end to end.
+  role that must be refused, plus Gherkin scenarios that check the same rules end to end (`user_roles.feature`,
+  CL-40, logs in through the API; `hub_vehicle_registration.feature` and `kpis.feature` cover registration
+  and the KPI report).
 - **Data and AI.** Only synthetic data in tests and in prompts sent to AI tools (section 6.1).
 - **Open items.** CL-13 added no security checks beyond the SonarCloud gate and Dependabot. A threat analysis
   is still open.
@@ -268,13 +271,19 @@ deployment view of the Product Specification.
 - **US8.1 KPI report.** `/api/kpis?from=YYYY-MM-DD&to=YYYY-MM-DD&season=CUSTOM` returns fleet-time
   utilization and availability, completed trips per day, average completed maintenance time, and the SLO
   measurements. The endpoint permits only municipality managers and admins; other authenticated roles get
-  403. Vehicle state changes are recorded in `vehicle_status_history` (Flyway V7); the migration snapshot
+  403. Every vehicle state change is recorded in `vehicle_status_history` (Flyway V7): registration, operator
+  changes, telemetry moving a vehicle to maintenance, bookings and their expiry, and the start and end of
+  trips. Utilization depends on the start of trips being recorded. The migration snapshot
   marks the earliest date from which historical fleet KPIs can be calculated. Earlier periods return no
   business values instead of estimates. The default availability target is 97 %, configurable through
   `coastline.kpis.availability-target-percent` (the illustrative high-season SLA in Product Specification S4).
   The season selector labels the requested date interval; date bounds determine the actual calculation.
   Booking latency and error rate are restricted to valid `POST /api/bookings` requests, while telemetry
   lag covers processed readings. Both are accumulated since the backend started and exposed as p95 values.
+  Tests: `KpiServiceTest` (calculation, with a fixed `Clock`), `TechnicalMetricsServiceTest`, `KpiControllerTest`
+  (401/403/400 through the real security rules), `VehicleStatusHistoryRepositoryIT` (V7 snapshot and history
+  query on PostgreSQL) and `kpis.feature` (acceptance criteria, including a finished trip counted in today's
+  KPIs).
 - **No weakened tests.** A test is never disabled, skipped or deleted to make a build pass; `@Disabled` needs a
   linked Jira issue.
 - **Synthetic data.** Fictional hubs and vehicle codes only; test accounts use `example.com` addresses.

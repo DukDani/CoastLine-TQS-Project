@@ -4,9 +4,8 @@ Feature: Register hubs and vehicles, fleet status per hub
   I want to register hubs and vehicles and see fleet status per hub
   So that I manage the fleet at a glance
 
-  # Not covered yet, they depend on other stories:
+  # Not covered yet, it depends on another story:
   # - open tickets in the fleet status (maintenance tickets, US6.1)
-  # - only operators can register, other roles get 403 (roles, US1.2)
 
   Scenario: An operator registers a hub
     When the operator registers hub "HUB-NOVO" named "Hub Novo" at position 40.64, -8.65 with capacity 20
@@ -31,6 +30,27 @@ Feature: Register hubs and vehicles, fleet status per hub
     When the operator registers vehicle "RG-002" of type "E_BIKE" at hub "HUB-NAO-EXISTE"
     Then the registration is refused because the hub does not exist
     And vehicle "RG-002" is not stored
+
+  Scenario: An admin can also register a hub
+    When a "ADMIN" registers hub "HUB-ADMIN" named "Hub Admin" at position 40.64, -8.65 with capacity 10
+    Then the registration is accepted
+    And hub "HUB-ADMIN" is stored with capacity 10
+
+  Scenario: Someone who is not logged in cannot register a hub
+    When someone who is not logged in registers hub "HUB-ANON" named "Hub Anon" at position 40.64, -8.65 with capacity 10
+    Then the registration needs authentication
+    And hub "HUB-ANON" is not stored
+
+  Scenario Outline: Only operators and admins register vehicles
+    When a "<role>" registers vehicle "RG-003" of type "E_BIKE" at hub "HUB-CENTRO"
+    Then the registration is forbidden
+    And vehicle "RG-003" is not stored
+
+    Examples:
+      | role                 |
+      | TOURIST              |
+      | TECHNICIAN           |
+      | MUNICIPALITY_MANAGER |
 
   Scenario: The fleet status shows the vehicles of each hub per state
     Given hub "HUB-STATUS" is registered

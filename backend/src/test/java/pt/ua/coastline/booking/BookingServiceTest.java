@@ -82,6 +82,7 @@ class BookingServiceTest {
         assertThat(result.startsAt()).isEqualTo(START);
         assertThat(result.endsAt()).isEqualTo(END);
         assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.RESERVED);
+        verify(vehicles).recordStatusChange("UB-001", "AVAILABLE", "RESERVED", "TRANSITION", NOW);
     }
 
     @Test
@@ -94,6 +95,7 @@ class BookingServiceTest {
         service.book(ANA, request(START, END));
 
         assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.RESERVED);
+        verify(vehicles, never()).recordStatusChange(any(), any(), any(), any(), any());
     }
 
     @Test
