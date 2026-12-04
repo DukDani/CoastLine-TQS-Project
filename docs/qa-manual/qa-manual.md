@@ -28,7 +28,7 @@ are matched with the course checklist.
 | to map | Unit vs integration separation | `*Test` runs in Surefire, `*IT` in Failsafe; unit tests need no Docker | `CONTRIBUTING.md` (Tests), `backend/pom.xml` |
 | to map | Realistic integration tests | Testcontainers start PostgreSQL and RabbitMQ; no mocks of the database | `TestcontainersConfiguration.java`, `TelemetryAmqpIT.java`, `VehicleRepositoryIT.java` |
 | D1 | Feature branches and merge by pull request (**partial**) | One branch per Jira issue; changes reach `main` only through pull requests with one approval, by team rule. `main` is not protected on GitHub (private repository on the free plan; team decision) | `CONTRIBUTING.md`, section 3.1 |
-| D2 | Continuous integration | Build, tests, coverage, quality gate and image build on every push and every pull request; failed runs are e-mailed to their author; CI badge in the README | `.github/workflows/ci.yml`, `README.md`, section 4.2 |
+| D2 | Continuous integration | Build, tests, coverage, quality gate and image build on every push to `main` and every pull request; failed runs are e-mailed to their author; CI badge in the README | `.github/workflows/ci.yml`, `README.md`, section 4.2 |
 | Q1 | Static analysis and coverage dashboard | SonarCloud analyses the backend and the simulator with JaCoCo coverage; `oxlint` and `tsc` for the frontend | SonarCloud dashboards ([backend](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-backend), [simulator](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-simulator)), `ci.yml` |
 | Q2 | Quality gate on new code that blocks the merge (**partial**) | The "Sonar way" gate on new code turns the CI check red when it fails. GitHub does not block the merge because `main` is not protected; the team rule is that no pull request is merged with a red check | Section "Static analysis and quality gate" |
 | to map | Coverage | JaCoCo, unit and integration data merged into one report | `backend/pom.xml`, CI artifact `backend-test-results` |
@@ -223,7 +223,9 @@ A story is **done** when:
 
 ## Continuous integration pipeline
 
-The workflow `.github/workflows/ci.yml` runs on every push to any branch and on every pull request to `main`.
+The workflow `.github/workflows/ci.yml` runs on every push to `main` and on every pull request to `main`.
+Feature branches are checked through their pull request, because SonarCloud's free plan analyses only `main`
+and pull requests.
 A new run on the same branch cancels the previous one.
 
 | Job | What it does | Output |
