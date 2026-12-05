@@ -156,7 +156,9 @@ public class EndTripSteps {
     @Then("the refusal suggests hub {string}")
     public void theRefusalSuggestsHub(String hubCode) {
         assertThat(answer.body()).containsKey("suggestedHub");
-        assertThat((Map<?, ?>) answer.body().get("suggestedHub")).containsEntry("code", hubCode);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> suggested = (Map<String, Object>) answer.body().get("suggestedHub");
+        assertThat(suggested).containsEntry("code", hubCode);
     }
 
     @Then("vehicle {string} is locked at hub {string}")
