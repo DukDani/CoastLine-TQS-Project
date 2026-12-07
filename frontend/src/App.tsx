@@ -1,6 +1,6 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import AuthProvider from './auth/AuthProvider'
-import { canAccessPath, homeForRole, isTechnician } from './auth/roles'
+import { canAccessPath, homeForRole } from './auth/roles'
 import { useAuth } from './auth/useAuth'
 import Layout from './components/Layout'
 import AccountsPage from './pages/AccountsPage'
@@ -11,7 +11,7 @@ import SignUpPage from './pages/SignUpPage'
 import RidesPage from './pages/RidesPage'
 import OperationsPage from './pages/OperationsPage'
 import MaintenancePage from './pages/MaintenancePage'
-import TechnicianMaintenancePage from './pages/TechnicianMaintenancePage'
+import AvailableVehiclesPage from './pages/AvailableVehiclesPage'
 
 function RequireAuth() {
   const { account, loading } = useAuth()
@@ -37,15 +37,15 @@ function RequireRole({ path }: { path: string }) {
 function RoleHome() {
   const { account, loading } = useAuth()
   if (loading) return <div className="grid min-h-screen place-items-center text-sm text-slate-500">A validar sessão…</div>
-  if (account && account.role !== 'OPERATOR' && account.role !== 'ADMIN') {
+  if (!account) return <AvailableVehiclesPage />
+  if (account.role !== 'OPERATOR' && account.role !== 'ADMIN') {
     return <Navigate to={homeForRole(account)} replace />
   }
   return <FleetPage />
 }
 
 function MaintenanceHome() {
-  const { account } = useAuth()
-  return isTechnician(account) ? <TechnicianMaintenancePage /> : <MaintenancePage />
+  return <MaintenancePage />
 }
 
 export default function App() {

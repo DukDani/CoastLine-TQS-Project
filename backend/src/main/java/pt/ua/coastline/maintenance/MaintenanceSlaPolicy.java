@@ -1,6 +1,5 @@
 package pt.ua.coastline.maintenance;
 
-import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.MonthDay;
@@ -11,12 +10,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class MaintenanceSlaPolicy {
 
-    private final Clock clock;
+    private final MaintenanceClock clock;
     private final MonthDay highSeasonStart;
     private final MonthDay highSeasonEnd;
 
     public MaintenanceSlaPolicy(
-            Clock clock,
+            MaintenanceClock clock,
             @Value("${coastline.maintenance.high-season-start:--06-15}") String highSeasonStart,
             @Value("${coastline.maintenance.high-season-end:--09-15}") String highSeasonEnd) {
         this.clock = clock;
@@ -25,7 +24,7 @@ public class MaintenanceSlaPolicy {
     }
 
     public MaintenanceSlaSeason seasonAt(Instant instant) {
-        LocalDate date = instant.atZone(clock.getZone()).toLocalDate();
+        LocalDate date = instant.atZone(clock.zone()).toLocalDate();
         MonthDay monthDay = MonthDay.from(date);
         boolean highSeason = contains(monthDay);
         return highSeason ? MaintenanceSlaSeason.HIGH : MaintenanceSlaSeason.OTHER;

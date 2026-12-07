@@ -33,6 +33,7 @@ public class MaintenanceTicketSteps {
     @Autowired private MaintenanceTicketRepository tickets;
     @Autowired private TokenService tokens;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private MutableMaintenanceClock maintenanceClock;
     @Value("${local.server.port}") private int port;
 
     private final List<String> vehicleCodes = new ArrayList<>();
@@ -49,6 +50,12 @@ public class MaintenanceTicketSteps {
         users.findByEmail("cl51.tech@example.com").ifPresent(users::delete);
         vehicleCodes.clear();
         response = null;
+        maintenanceClock.setInstant(Instant.now());
+    }
+
+    @Given("the maintenance clock is set to {string}")
+    public void maintenanceClockIsSetTo(String instant) {
+        maintenanceClock.setInstant(Instant.parse(instant));
     }
 
     @Given("maintenance vehicle {string} is {string} and technician {string} exists")
@@ -78,7 +85,7 @@ public class MaintenanceTicketSteps {
                 });
     }
 
-    @Then("the maintenance ticket is created with a {int} hour SLA and a deadline four hours later")
+    @Then("the maintenance ticket is created with a {int} hour SLA and a matching deadline")
     public void ticketCreated(int hours) {
         assertThat(responseStatus).isEqualTo(201);
         assertThat(response).isNotNull();

@@ -43,7 +43,8 @@ class MaintenanceTicketServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(NOW, ZoneId.of("Europe/Lisbon"));
         service = new MaintenanceTicketService(tickets, vehicles, users,
-                new MaintenanceSlaPolicy(clock, "--06-15", "--09-15"), clock);
+                new MaintenanceSlaPolicy(new SystemMaintenanceClock(clock), "--06-15", "--09-15"),
+                new SystemMaintenanceClock(clock));
     }
 
     @Test
@@ -116,19 +117,6 @@ class MaintenanceTicketServiceTest {
     }
 
     @Test
-    void listsTicketsForTechniciansAndAllTicketsForOperators() {
-        MaintenanceTicket ticket = ticket(TECHNICIAN);
-        when(tickets.findByTechnicianEmailOrderByDeadlineAtAscIdAsc(TECHNICIAN)).thenReturn(java.util.List.of(ticket));
-        when(tickets.findAllByOrderByDeadlineAtAscIdAsc()).thenReturn(java.util.List.of(ticket));
-
-        assertThat(service.listTickets(" TECH@example.com ", Role.TECHNICIAN))
-                .extracting(MaintenanceTicketDto::technicianEmail).containsExactly(TECHNICIAN);
-        assertThat(service.listTickets(OPERATOR, Role.OPERATOR)).hasSize(1);
-        verify(tickets).findByTechnicianEmailOrderByDeadlineAtAscIdAsc(TECHNICIAN);
-        verify(tickets).findAllByOrderByDeadlineAtAscIdAsc();
-    }
-
-    @Test
     void listsOnlyTechnicianAccounts() {
         AppUser technician = new AppUser(TECHNICIAN, "unused", LocalDate.of(1990, 1, 1), Role.TECHNICIAN);
         when(users.findByRoleOrderByEmailAsc(Role.TECHNICIAN)).thenReturn(java.util.List.of(technician));
@@ -136,84 +124,15 @@ class MaintenanceTicketServiceTest {
         assertThat(service.listTechnicians()).containsExactly(new MaintenanceTechnicianDto(TECHNICIAN));
     }
 
-    @Test
-    void assignedTechnicianCanCompleteTicketAndReturnVehicleToService() {
-        MaintenanceTicket ticket = ticket("tech@example.com");
-        Vehicle vehicle = vehicle(VehicleStatus.MAINTENANCE);
-        when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
-        when(vehicles.findByCodeForUpdate("ES-001")).thenReturn(Optional.of(vehicle));
-
-        MaintenanceTicketDto result = service.completeTicket(7L, TECHNICIAN, Role.TECHNICIAN);
-
-        assertThat(result.status()).isEqualTo(MaintenanceTicketStatus.CLOSED);
-        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
-        verify(vehicles).recordStatusChange("ES-001", "MAINTENANCE", "AVAILABLE", "TRANSITION", NOW);
-    }
-
-    @Test
-    void anotherTechnicianCannotCompleteTheTicket() {
-        when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket("assigned@example.com")));
-
-        assertThatThrownBy(() -> service.completeTicket(7L, TECHNICIAN, Role.TECHNICIAN))
-                .isInstanceOf(MaintenanceTicketNotAssignedException.class);
-
-        verify(vehicles, never()).findByCodeForUpdate(any());
-    }
-
-    @Test
-    void completingMissingTicketIsRejected() {
-        when(tickets.findByIdForUpdate(99L)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.completeTicket(99L, TECHNICIAN, Role.TECHNICIAN))
-                .isInstanceOf(MaintenanceTicketNotFoundException.class);
-    }
-
-    @Test
-    void alreadyClosedTicketCannotBeCompletedAgain() {
-        MaintenanceTicket closed = ticket(TECHNICIAN);
-        closed.complete();
-        when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(closed));
-
-        assertThatThrownBy(() -> service.completeTicket(7L, TECHNICIAN, Role.TECHNICIAN))
-                .isInstanceOf(MaintenanceTicketAlreadyClosedException.class);
-        verify(vehicles, never()).findByCodeForUpdate(any());
-    }
-
-    @Test
-    void missingVehiclePreventsTicketCompletion() {
-        when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket(TECHNICIAN)));
-        when(vehicles.findByCodeForUpdate("ES-001")).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.completeTicket(7L, TECHNICIAN, Role.TECHNICIAN))
-                .isInstanceOf(VehicleNotFoundException.class);
-    }
-
-    @Test
-    void closingTicketForRetiredVehicleDoesNotChangeItsStatus() {
-        MaintenanceTicket ticket = ticket(TECHNICIAN);
-        Vehicle retired = vehicle(VehicleStatus.RETIRED);
-        when(tickets.findByIdForUpdate(7L)).thenReturn(Optional.of(ticket));
-        when(vehicles.findByCodeForUpdate("ES-001")).thenReturn(Optional.of(retired));
-
-        assertThat(service.completeTicket(7L, OPERATOR, Role.OPERATOR).status())
-                .isEqualTo(MaintenanceTicketStatus.CLOSED);
-        assertThat(retired.getStatus()).isEqualTo(VehicleStatus.RETIRED);
-        verify(vehicles, never()).recordStatusChange(any(), any(), any(), any(), any());
-    }
-
     private static Vehicle vehicle(VehicleStatus status) {
         Vehicle vehicle = new Vehicle("ES-001", VehicleType.E_BIKE, "HUB-TEST");
         vehicle.setStatus(status);
+        vehicle.setFault("brake sensor fault");
         return vehicle;
     }
 
     private static MaintenanceTicketRequest request() {
         return new MaintenanceTicketRequest("ES-001", TECHNICIAN, "Brake inspection");
-    }
-
-    private static MaintenanceTicket ticket(String assignedEmail) {
-        return new MaintenanceTicket("ES-001", "Brake inspection", OPERATOR, assignedEmail,
-                MaintenanceSlaSeason.HIGH, 4, NOW, NOW.plusSeconds(4 * 3600L));
     }
 
     private void stubTechnicianAndTicketSave() {

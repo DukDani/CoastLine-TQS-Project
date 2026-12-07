@@ -1,6 +1,5 @@
 package pt.ua.coastline.maintenance;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -24,15 +23,7 @@ public class MaintenanceTicketService {
     private final VehicleRepository vehicles;
     private final AppUserRepository users;
     private final MaintenanceSlaPolicy slaPolicy;
-    private final Clock clock;
-
-    @Transactional(readOnly = true)
-    public List<MaintenanceTicketDto> listTickets(String email, Role role) {
-        List<MaintenanceTicket> result = role == Role.TECHNICIAN
-                ? tickets.findByTechnicianEmailOrderByDeadlineAtAscIdAsc(AppUser.normalizeEmail(email))
-                : tickets.findAllByOrderByDeadlineAtAscIdAsc();
-        return result.stream().map(MaintenanceTicketDto::from).toList();
-    }
+    private final MaintenanceClock clock;
 
     @Transactional(readOnly = true)
     public List<MaintenanceTechnicianDto> listTechnicians() {
@@ -78,28 +69,4 @@ public class MaintenanceTicketService {
         return MaintenanceTicketDto.from(ticket);
     }
 
-    @Transactional
-    public MaintenanceTicketDto completeTicket(long ticketId, String actorEmail, Role role) {
-        MaintenanceTicket ticket = tickets.findByIdForUpdate(ticketId)
-                .orElseThrow(() -> new MaintenanceTicketNotFoundException(ticketId));
-        String normalizedEmail = AppUser.normalizeEmail(actorEmail);
-        if (role == Role.TECHNICIAN && !ticket.getTechnicianEmail().equals(normalizedEmail)) {
-            throw new MaintenanceTicketNotAssignedException(ticketId);
-        }
-        if (ticket.getStatus() != MaintenanceTicketStatus.OPEN) {
-            throw new MaintenanceTicketAlreadyClosedException(ticketId);
-        }
-
-        Vehicle vehicle = vehicles.findByCodeForUpdate(ticket.getVehicleCode())
-                .orElseThrow(() -> new VehicleNotFoundException(ticket.getVehicleCode()));
-        Instant completedAt = clock.instant();
-        ticket.complete();
-        if (vehicle.getStatus() == VehicleStatus.MAINTENANCE) {
-            vehicle.setStatus(VehicleStatus.AVAILABLE);
-            vehicle.setLocked(true);
-            vehicles.recordStatusChange(ticket.getVehicleCode(), VehicleStatus.MAINTENANCE.name(),
-                    VehicleStatus.AVAILABLE.name(), "TRANSITION", completedAt);
-        }
-        return MaintenanceTicketDto.from(ticket);
-    }
 }

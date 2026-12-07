@@ -60,7 +60,7 @@ export default function Layout() {
           <nav className="mt-3 space-y-1" aria-label="Main navigation">
             {(!account || canOperateFleet(account)) && <NavLink to="/" end className={navLinkClass}>
               <Bike className="h-4 w-4" aria-hidden="true" />
-              Fleet overview
+              {account ? 'Fleet overview' : 'Vehicles to reserve'}
               <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
             </NavLink>}
             {account?.role === 'TOURIST' && (
@@ -81,13 +81,6 @@ export default function Layout() {
               <NavLink to="/maintenance" className={navLinkClass}>
                 <Wrench className="h-4 w-4" aria-hidden="true" />
                 Maintenance tickets
-                <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
-              </NavLink>
-            )}
-            {isTechnician(account) && (
-              <NavLink to="/maintenance" className={navLinkClass}>
-                <Wrench className="h-4 w-4" aria-hidden="true" />
-                My repair tickets
                 <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
               </NavLink>
             )}
@@ -134,9 +127,6 @@ export default function Layout() {
           )}
           {canOperateFleet(account) && (
             <NavLink to="/operations" className="ml-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 lg:hidden">Operations</NavLink>
-          )}
-          {isTechnician(account) && (
-            <NavLink to="/maintenance" className="ml-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 lg:hidden">Tickets</NavLink>
           )}
           {canOperateFleet(account) && (
             <NavLink to="/maintenance" className="ml-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 lg:hidden">Maintenance</NavLink>

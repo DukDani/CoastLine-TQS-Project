@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(VehicleController.class)
@@ -22,6 +23,7 @@ class VehicleControllerTest {
     private VehicleService service;
 
     @Test
+    @WithMockUser(roles = "OPERATOR")
     void listsVehicles() throws Exception {
         when(service.listVehicles()).thenReturn(List.of(
                 new VehicleDto("EB-001", VehicleType.E_BIKE, VehicleStatus.AVAILABLE, 88, true, "HUB-CENTRO", null),
@@ -36,11 +38,18 @@ class VehicleControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void emptyFleetReturnsEmptyArray() throws Exception {
         when(service.listVehicles()).thenReturn(List.of());
 
         mvc.perform(get("/api/vehicles"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    @WithMockUser(roles = "TOURIST")
+    void touristCannotReadInternalFleetRecords() throws Exception {
+        mvc.perform(get("/api/vehicles")).andExpect(status().isForbidden());
     }
 }

@@ -10,7 +10,8 @@ import org.junit.jupiter.api.Test;
 class MaintenanceSlaPolicyTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-07-01T10:00:00Z"), ZoneId.of("Europe/Lisbon"));
-    private final MaintenanceSlaPolicy policy = new MaintenanceSlaPolicy(CLOCK, "--06-15", "--09-15");
+    private final MaintenanceSlaPolicy policy = new MaintenanceSlaPolicy(
+            new SystemMaintenanceClock(CLOCK), "--06-15", "--09-15");
 
     @Test
     void highSeasonIncludesBothConfiguredBoundaryDatesBR14() {
@@ -28,7 +29,8 @@ class MaintenanceSlaPolicyTest {
 
     @Test
     void supportsAHighSeasonThatCrossesTheEndOfTheYear() {
-        MaintenanceSlaPolicy yearEndPolicy = new MaintenanceSlaPolicy(CLOCK, "--11-01", "--02-28");
+        MaintenanceSlaPolicy yearEndPolicy = new MaintenanceSlaPolicy(
+                new SystemMaintenanceClock(CLOCK), "--11-01", "--02-28");
 
         assertThat(yearEndPolicy.seasonAt(Instant.parse("2026-12-01T10:00:00Z")))
                 .isEqualTo(MaintenanceSlaSeason.HIGH);
@@ -42,7 +44,8 @@ class MaintenanceSlaPolicyTest {
 
     @Test
     void supportsAHighSeasonContainingOneCalendarDay() {
-        MaintenanceSlaPolicy oneDayPolicy = new MaintenanceSlaPolicy(CLOCK, "--07-01", "--07-01");
+        MaintenanceSlaPolicy oneDayPolicy = new MaintenanceSlaPolicy(
+                new SystemMaintenanceClock(CLOCK), "--07-01", "--07-01");
 
         assertThat(oneDayPolicy.seasonAt(Instant.parse("2026-07-01T10:00:00Z")))
                 .isEqualTo(MaintenanceSlaSeason.HIGH);

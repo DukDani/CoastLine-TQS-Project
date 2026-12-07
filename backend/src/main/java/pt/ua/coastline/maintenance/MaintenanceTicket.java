@@ -71,8 +71,4 @@ public class MaintenanceTicket {
         this.deadlineAt = deadlineAt;
         this.status = MaintenanceTicketStatus.OPEN;
     }
-
-    public void complete() {
-        this.status = MaintenanceTicketStatus.CLOSED;
-    }
 }

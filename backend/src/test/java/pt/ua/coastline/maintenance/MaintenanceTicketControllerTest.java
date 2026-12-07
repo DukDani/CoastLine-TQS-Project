@@ -6,7 +6,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,8 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
@@ -37,35 +34,17 @@ class MaintenanceTicketControllerTest {
     @MockitoBean private MaintenanceTicketService service;
 
     @Test
-    void operatorCanOpenAndListTickets() throws Exception {
+    void operatorCanOpenTickets() throws Exception {
         when(service.openTicket(org.mockito.ArgumentMatchers.eq(OPERATOR), any(MaintenanceTicketRequest.class)))
                 .thenReturn(ticket());
-        when(service.listTickets(OPERATOR, Role.OPERATOR)).thenReturn(List.of(ticket()));
 
         mvc.perform(post("/api/maintenance/tickets").with(auth(OPERATOR, Role.OPERATOR))
                         .contentType(MediaType.APPLICATION_JSON).content(REQUEST))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.slaHours").value(4));
-        mvc.perform(get("/api/maintenance/tickets").with(auth(OPERATOR, Role.OPERATOR)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].technicianEmail").value(TECHNICIAN));
-        verify(service).listTickets(OPERATOR, Role.OPERATOR);
     }
 
     @Test
-    void technicianCanListAndCompleteAssignedTickets() throws Exception {
-        when(service.listTickets(TECHNICIAN, Role.TECHNICIAN)).thenReturn(List.of(ticket()));
-        when(service.completeTicket(7L, TECHNICIAN, Role.TECHNICIAN)).thenReturn(ticket());
-
-        mvc.perform(get("/api/maintenance/tickets").with(auth(TECHNICIAN, Role.TECHNICIAN)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(7));
-        mvc.perform(patch("/api/maintenance/tickets/7/complete").with(auth(TECHNICIAN, Role.TECHNICIAN)))
-                .andExpect(status().isOk());
-        verify(service).completeTicket(7L, TECHNICIAN, Role.TECHNICIAN);
-    }
-
-    @Test
-    void touristCannotAccessMaintenanceTickets() throws Exception {
-        mvc.perform(get("/api/maintenance/tickets").with(auth("tourist@example.com", Role.TOURIST)))
-                .andExpect(status().isForbidden());
+    void touristCannotCreateMaintenanceTickets() throws Exception {
         mvc.perform(post("/api/maintenance/tickets").with(auth("tourist@example.com", Role.TOURIST))
                         .contentType(MediaType.APPLICATION_JSON).content(REQUEST))
                 .andExpect(status().isForbidden());
@@ -105,30 +84,6 @@ class MaintenanceTicketControllerTest {
         mvc.perform(post("/api/maintenance/tickets").with(auth(OPERATOR, Role.OPERATOR))
                         .contentType(MediaType.APPLICATION_JSON).content(REQUEST))
                 .andExpect(status().isConflict());
-    }
-
-    @Test
-    void completionErrorsAreTranslatedToHttpResponses() throws Exception {
-        when(service.completeTicket(7L, TECHNICIAN, Role.TECHNICIAN))
-                .thenThrow(new MaintenanceTicketNotFoundException(7L),
-                        new MaintenanceTicketNotAssignedException(7L),
-                        new MaintenanceTicketAlreadyClosedException(7L));
-        mvc.perform(patch("/api/maintenance/tickets/7/complete").with(auth(TECHNICIAN, Role.TECHNICIAN)))
-                .andExpect(status().isNotFound());
-
-        mvc.perform(patch("/api/maintenance/tickets/7/complete").with(auth(TECHNICIAN, Role.TECHNICIAN)))
-                .andExpect(status().isForbidden());
-
-        mvc.perform(patch("/api/maintenance/tickets/7/complete").with(auth(TECHNICIAN, Role.TECHNICIAN)))
-                .andExpect(status().isConflict());
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"OPERATOR", "ADMIN"})
-    void anOperatorOrAdminCanCompleteATicket(Role role) throws Exception {
-        when(service.completeTicket(7L, OPERATOR, role)).thenReturn(ticket());
-        mvc.perform(patch("/api/maintenance/tickets/7/complete").with(auth(OPERATOR, role)))
-                .andExpect(status().isOk());
     }
 
     private static RequestPostProcessor auth(String email, Role role) {
