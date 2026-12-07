@@ -27,8 +27,8 @@ are matched with the course checklist.
 | T1 | Acceptance tests in Gherkin | Core stories have Gherkin scenarios, run by Cucumber in the integration phase | `backend/src/test/resources/features/`, `backend/src/test/java/pt/ua/coastline/bdd/` |
 | to map | Unit vs integration separation | `*Test` runs in Surefire, `*IT` in Failsafe; unit tests need no Docker | `CONTRIBUTING.md` (Tests), `backend/pom.xml` |
 | to map | Realistic integration tests | Testcontainers start PostgreSQL and RabbitMQ; no mocks of the database | `TestcontainersConfiguration.java`, `TelemetryAmqpIT.java`, `VehicleRepositoryIT.java` |
-| D1 | Feature branches and merge by pull request (**partial**) | One branch per Jira issue; changes reach `main` only through pull requests with one approval, by team rule. `main` is not protected on GitHub (private repository on the free plan; team decision) | `CONTRIBUTING.md`, section 3.1 |
-| D2 | Continuous integration | Build, tests, coverage, quality gate and image build on every push and every pull request; failed runs are e-mailed to their author; CI badge in the README | `.github/workflows/ci.yml`, `README.md`, section 4.2 |
+| D1 | Feature branches and merge by pull request (**partial**) | One branch per Jira issue, merged into the `Dev` integration branch; `Dev` reaches `main` through a release pull request at the end of an iteration. Every change goes through a pull request with one approval, by team rule. `main` and `Dev` are not protected on GitHub (private repository on the free plan; team decision) | `CONTRIBUTING.md`, section 3.1 |
+| D2 | Continuous integration | Build, tests, coverage, quality gate and image build on every push to `main` or `Dev` and every pull request into them (SonarCloud is skipped on pushes to `Dev`); failed runs are e-mailed to their author; CI badge in the README | `.github/workflows/ci.yml`, `README.md`, section 4.2 |
 | Q1 | Static analysis and coverage dashboard | SonarCloud analyses the backend and the simulator with JaCoCo coverage; `oxlint` and `tsc` for the frontend | SonarCloud dashboards ([backend](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-backend), [simulator](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-simulator)), `ci.yml` |
 | Q2 | Quality gate on new code that blocks the merge (**partial**) | The "Sonar way" gate on new code turns the CI check red when it fails. GitHub does not block the merge because `main` is not protected; the team rule is that no pull request is merged with a red check | Section "Static analysis and quality gate" |
 | to map | Coverage | JaCoCo, unit and integration data merged into one report | `backend/pom.xml`, CI artifact `backend-test-results` |
@@ -69,7 +69,7 @@ Generic tasks that just grouped stories (for example "Complete REST API" or "Int
 closed in Iteration 3 because each story's Definition of Done already covers them.
 
 1. A story or task is picked from the sprint and moved to *In Progress*.
-2. The branch is created from `main` with the Jira key first: `CL-43-see-available-vehicles`.
+2. The branch is created from `Dev` with the Jira key first: `CL-43-see-available-vehicles`.
 3. Every commit starts with the key: `CL-43: add availability endpoint`.
 4. The pull request title starts with the key and uses the pull request template.
 5. Jira links branches, commits and pull requests to the issue through the key, so the Development panel of
@@ -111,7 +111,9 @@ are tested on both sides of the boundary.
 The rules for contributors are in `CONTRIBUTING.md`; this manual summarises them.
 
 - **Branches and commits.** One branch per Jira issue, named `<JIRA-KEY>-short-description`, created from
-  `main`. Commit messages start with the key. `main` is not protected on GitHub: branch protection is not available for a private repository on the free plan, and the only alternative, making the repository public, was decided against for now (it can be revisited if all members agree). The rule is kept by team agreement: nobody pushes to `main`, and every change goes through a pull request with green checks and one approval.
+  `Dev`, and its pull request goes into `Dev`. At the end of an iteration a release pull request (title
+  `Release: <iteration>`) takes `Dev` into `main`, merged with a merge commit so the two branches keep the same
+  history. Commit messages start with the key. `main` and `Dev` are not protected on GitHub: branch protection is not available for a private repository on the free plan, and the only alternative, making the repository public, was decided against for now (it can be revisited if all members agree). The rule is kept by team agreement: nobody pushes to `main` or `Dev`, and every change goes through a pull request with green checks and one approval.
 - **Code style.** Java 21 and Spring Boot conventions, four-space indent, constructor injection, records
   for DTOs, one package per business module with adapters under `*.adapter.*`. TypeScript in strict mode with a
   clean `npm run lint`.
@@ -207,7 +209,9 @@ I1 baseline (`main` at the walking skeleton and the I1 report), are below. All t
 
 ## Development workflow and Definition of Done
 
-Short-lived branches from `main`, one pull request per issue, squash merge, branch deleted after the merge.
+Short-lived branches from `Dev`, one pull request per issue into `Dev`, squash merge, branch deleted after the merge.
+The teacher asked for a `Dev` integration branch: at the end of each iteration a release pull request takes `Dev`
+into `main`, which is what is deployed.
 Work in progress is limited by the sprint: a member finishes and reviews open pull requests before starting
 a new story.
 
@@ -223,7 +227,11 @@ A story is **done** when:
 
 ## Continuous integration pipeline
 
-The workflow `.github/workflows/ci.yml` runs on every push to any branch and on every pull request to `main`.
+The workflow `.github/workflows/ci.yml` runs on every push to `main` or `Dev` and on every pull request into
+either. Feature branches are checked through their pull request. SonarCloud's free plan analyses only `main` and
+pull requests, so a push to `Dev` builds and tests without the SonarCloud step. `PR rules`, `E2E` and `Main guard`
+cover `Dev` as well; the release pull request from `Dev` into `main` is titled `Release: <iteration>` instead of
+carrying a Jira key.
 A new run on the same branch cancels the previous one.
 
 | Job | What it does | Output |
@@ -305,7 +313,7 @@ AI assistants are allowed for code, tests, documentation and review, under these
 1. **People stay accountable.** The author understands what was generated and can explain it at the
    checkpoint. Code that nobody on the team can explain is not merged.
 2. **Human review.** Every pull request, AI-assisted or not, is approved by a person. Agents never merge and
-   never push to `main`.
+   never push to `main` or `Dev`.
 3. **No secrets or personal data** in prompts, code, logs or test data.
 4. **Specification first.** For generated stories the Gherkin or OpenSpec text and the acceptance criteria are
    the input, and the pull request description references that specification.
