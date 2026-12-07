@@ -1,8 +1,10 @@
 name: CI
 
 on:
+  # Feature branches are checked through their pull request: SonarCloud's free plan analyses only
+  # main and pull requests, so a push run on any other branch fails its quality gate.
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
     branches: [main]
 
