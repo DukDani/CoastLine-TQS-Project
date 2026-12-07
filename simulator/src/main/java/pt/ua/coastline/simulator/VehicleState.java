@@ -11,6 +11,8 @@ public class VehicleState {
     static final double UNLOCK_PROBABILITY = 0.05;
     static final double LOCK_PROBABILITY = 0.20;
     static final int CHARGE_PER_TICK = 1;
+    /** Width of the random movement while unlocked: +/- 0.0002 degrees is at most about 28 m. */
+    static final double MOVE_JITTER_DEGREES = 0.0004;
 
     private final String code;
     private final String hub;
@@ -51,7 +53,8 @@ public class VehicleState {
                 ? FAULTS.get(random.nextInt(FAULTS.size()))
                 : null;
 
-        double jitter = locked ? 0 : 0.002;
+        // A ride stays within about 25 m of the hub, so ending the trip is accepted there (BR4, 30 m).
+        double jitter = locked ? 0 : MOVE_JITTER_DEGREES;
         double lat = baseLat + (random.nextDouble() - 0.5) * jitter;
         double lon = baseLon + (random.nextDouble() - 0.5) * jitter;
 
