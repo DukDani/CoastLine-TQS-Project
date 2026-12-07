@@ -16,7 +16,7 @@ Feature: End a trip at a hub
     And a hub "HUB-E2" 110 metres north of hub "HUB-E1" with capacity 5
     And a hub "HUB-E3" 1100 metres north of hub "HUB-E1" with capacity 5
 
-  @BR4
+  @BR4 @TEST_CL-145
   Scenario: Ending within 30 metres of a hub parks the vehicle there
     Given tourist "ana.fim@example.com" is riding vehicle "ET-001" which is 29 metres north of hub "HUB-E1"
     When tourist "ana.fim@example.com" ends the trip of vehicle "ET-001"
@@ -25,7 +25,7 @@ Feature: End a trip at a hub
     And vehicle "ET-001" is locked at hub "HUB-E1"
     And tourist "ana.fim@example.com" has no active trip
 
-  @BR4
+  @BR4 @TEST_CL-146
   Scenario Outline: Ending more than 30 metres from every hub is refused
     Given tourist "ana.fim@example.com" is riding vehicle "ET-001" which is <distance> metres north of hub "HUB-E1"
     When tourist "ana.fim@example.com" ends the trip of vehicle "ET-001"
@@ -38,7 +38,7 @@ Feature: End a trip at a hub
       | 31       |
       | 55       |
 
-  @BR4
+  @BR4 @TEST_CL-147
   Scenario: Ending when the vehicle's position is unknown is refused
     Given tourist "ana.fim@example.com" is riding vehicle "ET-001" which has no known position
     When tourist "ana.fim@example.com" ends the trip of vehicle "ET-001"
@@ -46,7 +46,7 @@ Feature: End a trip at a hub
     And vehicle "ET-001" should be in state IN_USE
     And tourist "ana.fim@example.com" has an active trip
 
-  @BR3
+  @BR3 @TEST_CL-148
   Scenario Outline: The last free space of a hub is accepted, a full hub refuses
     Given hub "HUB-E1" already holds <held> vehicles
     And tourist "ana.fim@example.com" is riding vehicle "ET-001" which is 10 metres north of hub "HUB-E1"
@@ -59,7 +59,7 @@ Feature: End a trip at a hub
       | 1    | accepted | AVAILABLE |
       | 2    | refused  | IN_USE    |
 
-  @BR3
+  @BR3 @TEST_CL-149
   Scenario: A full hub suggests the nearest hub with space
     Given hub "HUB-E1" already holds 2 vehicles
     And tourist "ana.fim@example.com" is riding vehicle "ET-001" which is 10 metres north of hub "HUB-E1"
@@ -68,7 +68,7 @@ Feature: End a trip at a hub
     And the refusal suggests hub "HUB-E2"
     And tourist "ana.fim@example.com" has an active trip
 
-  @BR3
+  @BR3 @TEST_CL-150
   Scenario: The suggestion skips hubs that are full too
     Given hub "HUB-E1" already holds 2 vehicles
     And hub "HUB-E2" already holds 5 vehicles
@@ -77,7 +77,7 @@ Feature: End a trip at a hub
     Then the trip end is refused
     And the refusal suggests hub "HUB-E3"
 
-  @BR3
+  @BR3 @TEST_CL-151
   Scenario: When two tourists end at the last free space at the same time exactly one succeeds
     Given hub "HUB-E1" already holds 1 vehicle
     And tourist "ana.fim@example.com" is riding vehicle "ET-001" which is 10 metres north of hub "HUB-E1"
