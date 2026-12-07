@@ -1,8 +1,9 @@
 name: Main guard
 
+# Dev is guarded the same way: feature pull requests are merged there, and the release pull request takes it to main.
 on:
   push:
-    branches: [main]
+    branches: [main, Dev]
 
 permissions:
   contents: read
@@ -24,7 +25,7 @@ jobs:
 
           pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].number // empty')
           if [[ -z "$pr" ]]; then
-            echo "::error::Commit $SHA reached main without a pull request."
+            echo "::error::Commit $SHA reached $GITHUB_REF_NAME without a pull request."
             exit 1
           fi
 

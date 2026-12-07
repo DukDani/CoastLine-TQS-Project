@@ -3,13 +3,17 @@
 ## Workflow
 
 1. Pick a story in Jira and move it to *In Progress*.
-2. Branch from `main`: `git switch -c CL-12-book-vehicle`. **The Jira key must be in the branch name.**
+2. Branch from `Dev`: `git switch -c CL-12-book-vehicle origin/Dev`. **The Jira key must be in the branch name.**
 3. Commit with the key first: `CL-12: add booking endpoint`.
-4. Push and open a pull request to `main` using the PR template. The title starts with the Jira key.
+4. Push and open a pull request to `Dev` using the PR template. The title starts with the Jira key.
 5. CI must be green (build, tests, SonarCloud quality gate). At least **one other member approves**.
 6. Squash-merge. Delete the branch.
 
-`main` is not protected on GitHub (private repository on the free plan). By team agreement nobody pushes to it directly: merges happen only through PRs with passing checks and one approval.
+At the end of an iteration, a release pull request from `Dev` into `main`, titled `Release: <iteration>`, takes the
+iteration's work to `main`, which is deployed. Merge it with **Create a merge commit**, not a squash, so `Dev` and
+`main` keep the same history.
+
+`main` and `Dev` are not protected on GitHub (private repository on the free plan). By team agreement nobody pushes to them directly: merges happen only through PRs with passing checks and one approval.
 
 ## Code style (summary)
 
