@@ -3,12 +3,13 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { errorMessage } from '../api/auth'
 import { useAuth } from '../auth/useAuth'
 import AuthCard, { buttonClass, ErrorMessage, Field, inputClass } from '../components/AuthCard'
+import { canAccessPath, homeForRole } from '../auth/roles'
 
 export default function LoginPage() {
   const { logIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const destination = (location.state as { from?: string } | null)?.from ?? '/'
+  const requestedDestination = (location.state as { from?: string } | null)?.from
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -19,7 +20,10 @@ export default function LoginPage() {
     setError(null)
     setSubmitting(true)
     try {
-      await logIn(email, password)
+      const account = await logIn(email, password)
+      const destination = requestedDestination && canAccessPath(account, requestedDestination)
+        ? requestedDestination
+        : homeForRole(account)
       navigate(destination, { replace: true })
     } catch (err) {
       setError(errorMessage(err))

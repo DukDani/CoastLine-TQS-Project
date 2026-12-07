@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Bike } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import ThemeToggle from './ThemeToggle'
 
 /** Centered card shared by the sign-up and login pages. */
 export default function AuthCard({ title, subtitle, children, footer }: {
@@ -10,7 +11,8 @@ export default function AuthCard({ title, subtitle, children, footer }: {
   footer: ReactNode
 }) {
   return (
-    <div className="grid min-h-screen place-items-center bg-[#f5f7fb] px-4 py-10 text-slate-900">
+    <div className="relative grid min-h-screen place-items-center bg-[#f5f7fb] px-4 py-10 text-slate-900">
+      <ThemeToggle className="fixed right-4 top-4 z-10" />
       <div className="w-full max-w-md">
         <Link to="/" className="mb-6 flex items-center justify-center gap-2.5 font-semibold">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-sky-600 text-white">

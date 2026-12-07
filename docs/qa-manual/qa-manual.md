@@ -99,7 +99,7 @@ CL-14.
 | BR11 | Unstarted bookings expire | US3.2 | Unit | Planned (I2) |
 | BR12 | Speed limit per zone | US4.2 | Unit | Planned (I3) |
 | BR13 | Valid lifecycle transitions only | US5.2 | Unit, Gherkin | In progress (CL-50) |
-| BR14 | SLA deadline by season | US6.1 | Unit | Planned (I3) |
+| BR14 | SLA deadline by season | US6.1 | Unit, Gherkin | Unit tests cover inclusive high-season boundaries and 4/24-hour rules; CL-51 Gherkin covers ticket assignment, high-season deadline and protection of a vehicle in use |
 
 Boundary values come from the Product Specification (for example 14 % refused and 15 % accepted for BR2) and
 are tested on both sides of the boundary.

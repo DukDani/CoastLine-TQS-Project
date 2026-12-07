@@ -16,6 +16,27 @@ export function canViewKpis(account: Account | null): boolean {
   return account?.role === 'MUNICIPALITY_MANAGER' || account?.role === 'ADMIN'
 }
 
+export function isTechnician(account: Account | null): boolean {
+  return account?.role === 'TECHNICIAN'
+}
+
+export function homeForRole(account: Account | null): string {
+  if (account?.role === 'TOURIST') return '/rides'
+  if (account?.role === 'TECHNICIAN') return '/maintenance'
+  if (account?.role === 'MUNICIPALITY_MANAGER') return '/kpis'
+  return '/'
+}
+
+export function canAccessPath(account: Account | null, path: string): boolean {
+  if (path === '/' || path === '/login' || path === '/signup') return true
+  if (path.startsWith('/rides')) return account?.role === 'TOURIST'
+  if (path.startsWith('/operations')) return canOperateFleet(account)
+  if (path.startsWith('/maintenance')) return canOperateFleet(account) || isTechnician(account)
+  if (path.startsWith('/accounts')) return isAdmin(account)
+  if (path.startsWith('/kpis')) return canViewKpis(account)
+  return false
+}
+
 /** Roles an admin can hand out; ADMIN itself never is (backend answers 400). */
 export const assignableRoles: Role[] = ['TOURIST', 'OPERATOR', 'TECHNICIAN', 'MUNICIPALITY_MANAGER']
 
