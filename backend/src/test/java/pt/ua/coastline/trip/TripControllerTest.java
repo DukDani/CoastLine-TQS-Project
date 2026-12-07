@@ -21,6 +21,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import pt.ua.coastline.hub.HubFullException;
+import pt.ua.coastline.hub.HubSuggestion;
+import pt.ua.coastline.hub.OutsideHubException;
 import pt.ua.coastline.identity.Role;
 import pt.ua.coastline.vehicle.VehicleNotFoundException;
 
@@ -138,6 +141,35 @@ class TripControllerTest {
         when(service.unlockNow("ana.viagem@example.com", "UB-001")).thenThrow(new VehicleNotAvailableException("UB-001"));
 
         unlock(tourist()).andExpect(status().isConflict());
+    }
+
+    @Test
+    void endingOutsideAnyHubIsAConflictBR4() throws Exception {
+        when(service.finish("ana.viagem@example.com", 5L)).thenThrow(new OutsideHubException("UB-001", false));
+
+        mvc.perform(post("/api/trips/5/end").with(tourist()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("30 m")));
+    }
+
+    @Test
+    void endingAtAFullHubIsAConflictThatSuggestsTheNearestHubWithSpaceBR3() throws Exception {
+        when(service.finish("ana.viagem@example.com", 5L))
+                .thenThrow(new HubFullException("HUB-CENTRO", new HubSuggestion("HUB-PRAIA", "Praia", 500)));
+
+        mvc.perform(post("/api/trips/5/end").with(tourist()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.suggestedHub.code").value("HUB-PRAIA"))
+                .andExpect(jsonPath("$.suggestedHub.distanceMeters").value(500));
+    }
+
+    @Test
+    void endingAtAFullHubWithNoOtherSpaceHasNoSuggestionBR3() throws Exception {
+        when(service.finish("ana.viagem@example.com", 5L)).thenThrow(new HubFullException("HUB-CENTRO", null));
+
+        mvc.perform(post("/api/trips/5/end").with(tourist()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.suggestedHub").doesNotExist());
     }
 
     @Test

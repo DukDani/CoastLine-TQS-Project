@@ -37,6 +37,22 @@ class FleetSimulatorTest {
     }
 
     @Test
+    void vehiclesStartAtTheirHubSoATripCanEndThere() {
+        var sim = new FleetSimulator(rabbit, props(true), new FixedRandom(0.5), clock);
+
+        sim.tick();
+
+        var captor = org.mockito.ArgumentCaptor.forClass(TelemetryMessage.class);
+        verify(rabbit, times(2)).convertAndSend(eq("fleet.telemetry"), any(String.class), captor.capture());
+        for (TelemetryMessage msg : captor.getAllValues()) {
+            String hub = msg.vehicleCode().equals("EB-001") ? "HUB-CENTRO" : "HUB-ESTACAO";
+            double[] position = FleetSimulator.HUB_POSITIONS.get(hub);
+            org.junit.jupiter.api.Assertions.assertEquals(position[0], msg.lat(), 0.0003);
+            org.junit.jupiter.api.Assertions.assertEquals(position[1], msg.lon(), 0.0003);
+        }
+    }
+
+    @Test
     void doesNothingWhenDisabled() {
         var sim = new FleetSimulator(rabbit, props(false), new FixedRandom(0.5), clock);
 

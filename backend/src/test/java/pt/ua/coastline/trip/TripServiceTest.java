@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -22,6 +23,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import pt.ua.coastline.hub.HubFullException;
+import pt.ua.coastline.hub.HubParkingService;
+import pt.ua.coastline.hub.HubSuggestion;
+import pt.ua.coastline.hub.OutsideHubException;
 import pt.ua.coastline.vehicle.Vehicle;
 import pt.ua.coastline.vehicle.VehicleNotFoundException;
 import pt.ua.coastline.vehicle.VehicleRepository;
@@ -40,11 +45,14 @@ class TripServiceTest {
     @Mock
     private TripRepository trips;
 
+    @Mock
+    private HubParkingService parking;
+
     private TripService service;
 
     @BeforeEach
     void setUp() {
-        service = new TripService(vehicles, trips, Clock.fixed(NOW, ZoneOffset.UTC), 15);
+        service = new TripService(vehicles, trips, parking, Clock.fixed(NOW, ZoneOffset.UTC), 15);
     }
 
     private Vehicle vehicle(VehicleStatus status, int battery) {
@@ -197,7 +205,42 @@ class TripServiceTest {
         assertThat(result.endedAt()).isEqualTo(NOW);
         assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
         assertThat(vehicle.isLocked()).isTrue();
+        verify(parking).park(vehicle);
         verify(vehicles).recordStatusChange("UB-001", "IN_USE", "AVAILABLE", "TRANSITION", NOW);
+    }
+
+    @Test
+    void aTripOutsideAnyHubStaysActiveBR4() {
+        Trip trip = new Trip("UB-001", TOURIST, NOW.minusSeconds(600));
+        Vehicle vehicle = vehicle(VehicleStatus.IN_USE, 80);
+        vehicle.setLocked(false);
+        when(trips.findByIdForUpdate(7L)).thenReturn(Optional.of(trip));
+        when(vehicles.findByCodeForUpdate("UB-001")).thenReturn(Optional.of(vehicle));
+        doThrow(new OutsideHubException("UB-001", false)).when(parking).park(vehicle);
+
+        assertThatThrownBy(() -> service.finish(TOURIST, 7L)).isInstanceOf(OutsideHubException.class);
+
+        assertThat(trip.getEndedAt()).isNull();
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.IN_USE);
+        assertThat(vehicle.isLocked()).isFalse();
+        verify(vehicles, never()).recordStatusChange(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void aTripAtAFullHubStaysActiveBR3() {
+        Trip trip = new Trip("UB-001", TOURIST, NOW.minusSeconds(600));
+        Vehicle vehicle = vehicle(VehicleStatus.IN_USE, 80);
+        vehicle.setLocked(false);
+        when(trips.findByIdForUpdate(7L)).thenReturn(Optional.of(trip));
+        when(vehicles.findByCodeForUpdate("UB-001")).thenReturn(Optional.of(vehicle));
+        doThrow(new HubFullException("HUB-CENTRO", new HubSuggestion("HUB-PRAIA", "Praia", 500)))
+                .when(parking).park(vehicle);
+
+        assertThatThrownBy(() -> service.finish(TOURIST, 7L)).isInstanceOf(HubFullException.class);
+
+        assertThat(trip.getEndedAt()).isNull();
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.IN_USE);
+        assertThat(vehicle.isLocked()).isFalse();
     }
 
     @Test
