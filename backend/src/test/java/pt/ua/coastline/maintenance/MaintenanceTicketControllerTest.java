@@ -24,6 +24,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import pt.ua.coastline.identity.Role;
+import pt.ua.coastline.vehicle.VehicleNotFoundException;
 
 @WebMvcTest(MaintenanceTicketController.class)
 class MaintenanceTicketControllerTest {
@@ -76,6 +77,50 @@ class MaintenanceTicketControllerTest {
         mvc.perform(get("/api/maintenance/technicians").with(auth(TECHNICIAN, Role.TECHNICIAN)))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(service);
+    }
+
+    @Test
+    void operatorCanReadTechnicianDirectory() throws Exception {
+        when(service.listTechnicians()).thenReturn(List.of(new MaintenanceTechnicianDto(TECHNICIAN)));
+
+        mvc.perform(get("/api/maintenance/technicians").with(auth(OPERATOR, Role.OPERATOR)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].email").value(TECHNICIAN));
+    }
+
+    @Test
+    void maintenanceErrorsAreTranslatedToHttpResponses() throws Exception {
+        when(service.openTicket(org.mockito.ArgumentMatchers.eq(OPERATOR), any(MaintenanceTicketRequest.class)))
+                .thenThrow(new VehicleNotFoundException("ES-001"),
+                        new MaintenanceTechnicianNotFoundException(TECHNICIAN),
+                        new InvalidMaintenanceVehicleStateException(
+                                "ES-001", pt.ua.coastline.vehicle.VehicleStatus.IN_USE));
+        mvc.perform(post("/api/maintenance/tickets").with(auth(OPERATOR, Role.OPERATOR))
+                        .contentType(MediaType.APPLICATION_JSON).content(REQUEST))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(post("/api/maintenance/tickets").with(auth(OPERATOR, Role.OPERATOR))
+                        .contentType(MediaType.APPLICATION_JSON).content(REQUEST))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(post("/api/maintenance/tickets").with(auth(OPERATOR, Role.OPERATOR))
+                        .contentType(MediaType.APPLICATION_JSON).content(REQUEST))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void completionErrorsAreTranslatedToHttpResponses() throws Exception {
+        when(service.completeTicket(7L, TECHNICIAN, Role.TECHNICIAN))
+                .thenThrow(new MaintenanceTicketNotFoundException(7L),
+                        new MaintenanceTicketNotAssignedException(7L),
+                        new MaintenanceTicketAlreadyClosedException(7L));
+        mvc.perform(patch("/api/maintenance/tickets/7/complete").with(auth(TECHNICIAN, Role.TECHNICIAN)))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(patch("/api/maintenance/tickets/7/complete").with(auth(TECHNICIAN, Role.TECHNICIAN)))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(patch("/api/maintenance/tickets/7/complete").with(auth(TECHNICIAN, Role.TECHNICIAN)))
+                .andExpect(status().isConflict());
     }
 
     @ParameterizedTest
