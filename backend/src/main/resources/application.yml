@@ -58,6 +58,10 @@ coastline:
     telemetry-lag-p95-target-seconds: 5
   kpis:
     availability-target-percent: 97
+  maintenance:
+    # Product Specification 2.2: high season is inclusive, 15 June through 15 September.
+    high-season-start: ${COASTLINE_HIGH_SEASON_START:--06-15}
+    high-season-end: ${COASTLINE_HIGH_SEASON_END:--09-15}
   security:
     # HS256 key for access tokens, at least 32 bytes. Set JWT_SECRET in production (the VM's .env);
     # left empty, a random key is generated at startup (tokens do not survive a restart).

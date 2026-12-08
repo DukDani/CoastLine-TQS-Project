@@ -16,7 +16,7 @@ public class VehicleAvailabilityController {
 
     /** Vehicles a tourist can book now, e.g. {@code GET /api/vehicles/available?hub=HUB-CENTRO&type=E_BIKE}. */
     @GetMapping("/available")
-    public List<VehicleDto> available(
+    public List<ReservableVehicleDto> available(
             @RequestParam(name = "hub", required = false) String hub,
             @RequestParam(name = "type", required = false) VehicleType type) {
         return service.findAvailable(hub, type);

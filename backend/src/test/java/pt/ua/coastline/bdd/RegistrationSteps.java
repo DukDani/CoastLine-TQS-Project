@@ -92,6 +92,7 @@ public class RegistrationSteps {
         HubFleetStatusDto[] body = RestClient.create("http://localhost:" + port)
                 .get()
                 .uri("/api/fleet/status")
+                .headers(headers -> headers.setBearerAuth(tokenFor(Role.OPERATOR)))
                 .retrieve()
                 .body(HubFleetStatusDto[].class);
         fleetStatus = Arrays.asList(body);

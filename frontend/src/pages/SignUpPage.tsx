@@ -31,7 +31,7 @@ export default function SignUpPage() {
       await signUp({ email, password, birthDate })
       // The account exists: log straight in so the tourist can start riding.
       await logIn(email, password)
-      navigate('/')
+      navigate('/rides', { replace: true })
     } catch (err) {
       setError(errorMessage(err))
     } finally {

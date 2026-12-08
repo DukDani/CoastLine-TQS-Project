@@ -79,8 +79,9 @@ closed in Iteration 3 because each story's Definition of Done already covers the
 
 ## Requirements coverage
 
-Every acceptance criterion is traced to tests through the business rule it exercises. Gherkin scenarios and
-Xray tests carry the rule tag (`@BR2`) and the Jira key of the story (`@CL-43`). The matrix below is the
+Every acceptance criterion is traced to tests through the business rule it exercises. Gherkin scenarios carry
+the rule tag (`@BR2`) and the Jira key of the story (`@CL-43`). An `@TEST_CL-n` tag is used only when it names
+an existing Xray Test; a story key must never be used as a test ID. The matrix below is the
 starting point of the requirements coverage report and must be reconciled with the coverage analysis done in
 CL-14.
 
@@ -99,7 +100,7 @@ CL-14.
 | BR11 | Unstarted bookings expire | US3.2 | Unit | Planned (I2) |
 | BR12 | Speed limit per zone | US4.2 | Unit | Planned (I3) |
 | BR13 | Valid lifecycle transitions only | US5.2 | Unit, Gherkin | In progress (CL-50) |
-| BR14 | SLA deadline by season | US6.1 | Unit | Planned (I3) |
+| BR14 | SLA deadline by season | US6.1 | Unit, Gherkin | Unit tests cover inclusive high-season boundaries and year-crossing rules; CL-51 Gherkin covers 4 h high-season and 24 h other-season deadlines and rejects maintenance interruption for a vehicle in use |
 
 Boundary values come from the Product Specification (for example 14 % refused and 15 % accepted for BR2) and
 are tested on both sides of the boundary.
@@ -120,6 +121,9 @@ The rules for contributors are in `CONTRIBUTING.md`; this manual summarises them
 - **Database.** Schema changes only through new Flyway migrations; an applied migration is never edited.
 - **Tests.** New logic comes with unit tests; new adapters and persistence come with integration tests; core
   stories come with Gherkin scenarios. A bug fix includes a test that fails before the fix.
+- **Role-filtered fleet data.** The public vehicle catalogue returns only reservable fields and vehicles; full
+  fleet records and per-state hub counts require an operator, admin or technician token. Booking endpoints
+  remain tourist-only. E2E tests verify the public catalogue and denied access to internal fleet endpoints.
 - **Data.** Seed and test data are synthetic. No secrets or personal data in the repository, in prompts or in logs.
 
 ## Code review
@@ -299,7 +303,8 @@ deployment view of the Product Specification.
 ## Test management and reporting
 
 Xray in Jira holds one test plan per iteration. Each Gherkin scenario and test is linked to its story and to
-its business rule by tag. CI uploads the JUnit and Cucumber XML files as an artifact in every run; they are
+its business rule by tag. Once Xray creates a Test issue, the scenario uses that Test's actual key in
+`@TEST_CL-n`; never use a story key as a Test ID. CI uploads the JUnit and Cucumber XML files as an artifact in every run; they are
 imported into Xray against the iteration's test plan, and the test execution is attached to the sprint review.
 Coverage comes from JaCoCo and SonarCloud. The service-level objectives (Product Specification 4.2) are
 committed in I2 and each one names its k6 scenario and threshold; executable load tests are planned for I4.

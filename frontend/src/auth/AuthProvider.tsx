@@ -52,7 +52,17 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   const logIn = useCallback(async (email: string, password: string) => {
     setToken(await login(email, password))
-    setAccount(await getAccount())
+    try {
+      const currentAccount = await getAccount()
+      setAccount(currentAccount)
+      setLoading(false)
+      return currentAccount
+    } catch (error) {
+      setToken(null)
+      setAccount(null)
+      setLoading(false)
+      throw error
+    }
   }, [])
 
   const logOut = useCallback(() => {

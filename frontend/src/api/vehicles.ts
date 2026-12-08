@@ -21,6 +21,12 @@ export interface Vehicle {
   fault?: string | null
 }
 
+export interface ReservableVehicle {
+  code: string
+  type: VehicleType
+  hubCode: string | null
+}
+
 export async function getVehicles(): Promise<Vehicle[]> {
   const { data } = await api.get<Vehicle[]>('/vehicles')
   return data
