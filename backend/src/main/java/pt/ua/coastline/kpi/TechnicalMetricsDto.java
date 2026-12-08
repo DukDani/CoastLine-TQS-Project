@@ -2,7 +2,6 @@ package pt.ua.coastline.kpi;
 
 import java.time.Instant;
 
-/** Technical observations and the committed SLO targets shown to the municipality. */
 public record TechnicalMetricsDto(
         Double apiP95Millis,
         long apiRequestCount,

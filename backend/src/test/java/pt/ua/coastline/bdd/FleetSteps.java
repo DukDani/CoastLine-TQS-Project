@@ -15,6 +15,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.client.RestClient;
 import pt.ua.coastline.telemetry.domain.TelemetryHandler;
 import pt.ua.coastline.telemetry.domain.TelemetryReading;
+import pt.ua.coastline.identity.AppUser;
+import pt.ua.coastline.identity.Role;
+import pt.ua.coastline.identity.TokenService;
 import pt.ua.coastline.vehicle.Vehicle;
 import pt.ua.coastline.vehicle.VehicleDto;
 import pt.ua.coastline.vehicle.VehicleRepository;
@@ -28,6 +31,9 @@ public class FleetSteps {
 
     @Autowired
     private TelemetryHandler telemetryHandler;
+
+    @Autowired
+    private TokenService tokens;
 
     @Value("${local.server.port}")
     private int port;
@@ -74,6 +80,9 @@ public class FleetSteps {
     public void theOperatorOpensTheFleetOverview() {
         VehicleDto[] body = RestClient.create("http://localhost:" + port)
                 .get().uri("/api/vehicles")
+                .headers(headers -> headers.setBearerAuth(tokens.issue(new AppUser(
+                        "fleet.operator@example.com", "not-used", java.time.LocalDate.of(1990, 1, 1), Role.OPERATOR))
+                        .accessToken()))
                 .retrieve()
                 .body(VehicleDto[].class);
         fleet = Arrays.asList(body);

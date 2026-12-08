@@ -6,7 +6,7 @@ export interface AuthState {
   account: Account | null
   /** true while a stored token is being checked on page load */
   loading: boolean
-  logIn: (email: string, password: string) => Promise<void>
+  logIn: (email: string, password: string) => Promise<Account>
   logOut: () => void
 }
 

@@ -79,8 +79,9 @@ closed in Iteration 3 because each story's Definition of Done already covers the
 
 ## Requirements coverage
 
-Every acceptance criterion is traced to tests through the business rule it exercises. Gherkin scenarios and
-Xray tests carry the rule tag (`@BR2`) and the Jira key of the story (`@CL-43`). The matrix below is the
+Every acceptance criterion is traced to tests through the business rule it exercises. Gherkin scenarios carry
+the rule tag (`@BR2`) and the Jira key of the story (`@CL-43`). An `@TEST_CL-n` tag is used only when it names
+an existing Xray Test; a story key must never be used as a test ID. The matrix below is the
 starting point of the requirements coverage report and must be reconciled with the coverage analysis done in
 CL-14.
 
@@ -91,15 +92,15 @@ CL-14.
 | BR3 | Zone and hub capacity | US3.3, US4.1 | Unit, Gherkin | Planned (I2) |
 | BR4 | Trips end within 30 m of a hub | US3.3 | Unit, Gherkin | Planned (I2) |
 | BR5 | Maximum duration, overtime | US2.2, US4.2 | Unit | Planned (I3) |
-| BR6 | Pass validity | US2.1 | Unit | Planned (I3) |
+| BR6 | Pass validity | US2.1 | Unit, Gherkin | Unit covers the start at the first unlock and 23:59:59 on the last day (Lisbon time), and the single trip used once; Gherkin (`buy_pass.feature`) covers buying and unlocking with and without a pass |
 | BR7 | Deposit hold | US2.2 | Integration (payment sandbox) | Planned (I3) |
-| BR8 | One season per date | US2.1, US4.1 | Unit | Planned (I2 and I3) |
+| BR8 | One season per date | US2.1, US4.1 | Unit, integration, Gherkin | Unit covers the precedence EVENT > HIGH > MID > LOW and the LOW default; integration checks the seeded calendar; Gherkin covers the price of each product per season. US4.1 caps planned (I3) |
 | BR9 | One active trip per tourist | US3.2 | Unit | Planned (I2) |
 | BR10 | No overlapping bookings | US3.2 | Unit, concurrency | Planned (I2) |
 | BR11 | Unstarted bookings expire | US3.2 | Unit | Planned (I2) |
 | BR12 | Speed limit per zone | US4.2 | Unit | Planned (I3) |
-| BR13 | Valid lifecycle transitions only | US5.2 | Unit, Gherkin | In progress (CL-50) |
-| BR14 | SLA deadline by season | US6.1 | Unit | Planned (I3) |
+| BR13 | Valid lifecycle transitions only | US5.2, US6.2 | Unit, Gherkin | CL-52 covers return to Available after the final open ticket, preserving Maintenance when another ticket is open, and not restoring Retired vehicles |
+| BR14 | SLA deadline by season and breach recording | US6.1, US6.2 | Unit, Gherkin | CL-51 covers 4 h high-season and 24 h other-season deadlines; CL-52 records a breach when closure is after the deadline |
 
 Boundary values come from the Product Specification (for example 14 % refused and 15 % accepted for BR2) and
 are tested on both sides of the boundary.
@@ -120,6 +121,9 @@ The rules for contributors are in `CONTRIBUTING.md`; this manual summarises them
 - **Database.** Schema changes only through new Flyway migrations; an applied migration is never edited.
 - **Tests.** New logic comes with unit tests; new adapters and persistence come with integration tests; core
   stories come with Gherkin scenarios. A bug fix includes a test that fails before the fix.
+- **Role-filtered fleet data.** The public vehicle catalogue returns only reservable fields and vehicles; full
+  fleet records and per-state hub counts require an operator, admin or technician token. Booking endpoints
+  remain tourist-only. E2E tests verify the public catalogue and denied access to internal fleet endpoints.
 - **Data.** Seed and test data are synthetic. No secrets or personal data in the repository, in prompts or in logs.
 
 ## Code review
@@ -179,7 +183,10 @@ I1 baseline (`main` at the walking skeleton and the I1 report), are below. All t
 - **Secrets.** Never committed. Local settings come from environment variables; `.env.example` lists names and
   safe development defaults. The access-token signing key (`JWT_SECRET`) exists only in the deployment VM's
   `.env`; without it the backend generates a random key at startup. The first admin account comes from
-  `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the same `.env`, never from a migration or seed file. The CI workflow declares minimal permissions (`contents: read`, `checks: write`,
+  `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the same `.env`, never from a migration or seed file. Payments use the
+  in-app sandbox by default; with `PAYMENT_PROVIDER=stripe` the backend refuses any `STRIPE_SECRET_KEY` that is not a
+  Stripe test key (`sk_test_`), so no real card can be charged. Cards are always provider tokens, never card numbers,
+  and the tourist's email is not sent to the provider. The CI workflow declares minimal permissions (`contents: read`, `checks: write`,
   `pull-requests: read`).
 - **Dependencies.** Dependabot opens update pull requests for Maven, npm, Docker base images and GitHub Actions;
   they go through the same CI and review as any other change.
@@ -299,7 +306,8 @@ deployment view of the Product Specification.
 ## Test management and reporting
 
 Xray in Jira holds one test plan per iteration. Each Gherkin scenario and test is linked to its story and to
-its business rule by tag. CI uploads the JUnit and Cucumber XML files as an artifact in every run; they are
+its business rule by tag. Once Xray creates a Test issue, the scenario uses that Test's actual key in
+`@TEST_CL-n`; never use a story key as a Test ID. CI uploads the JUnit and Cucumber XML files as an artifact in every run; they are
 imported into Xray against the iteration's test plan, and the test execution is attached to the sprint review.
 Coverage comes from JaCoCo and SonarCloud. The service-level objectives (Product Specification 4.2) are
 committed in I2 and each one names its k6 scenario and threshold; executable load tests are planned for I4.

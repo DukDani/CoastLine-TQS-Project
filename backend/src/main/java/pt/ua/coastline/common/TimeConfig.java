@@ -16,4 +16,5 @@ public class TimeConfig {
     Clock clock() {
         return Clock.system(ZoneId.of("Europe/Lisbon"));
     }
+
 }
