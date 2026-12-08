@@ -1,0 +1,73 @@
+name: Performance (k6 SLOs)
+
+# Load tests run on demand, nightly, and on PRs that change the test or this workflow.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+  pull_request:
+    branches: [main, Dev]
+    paths:
+      - "tests/k6/**"
+      - ".github/workflows/performance.yml"
+
+concurrency:
+  group: performance-k6-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  k6-slo:
+    name: k6 SLO check on a disposable stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create throwaway test credentials
+        shell: bash
+        run: |
+          admin_password="$(openssl rand -hex 32)"
+          load_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$admin_password"
+          echo "::add-mask::$load_password"
+          {
+            echo "ADMIN_EMAIL=k6-admin@example.test"
+            echo "ADMIN_PASSWORD=$admin_password"
+            echo "K6_ADMIN_EMAIL=k6-admin@example.test"
+            echo "K6_ADMIN_PASSWORD=$admin_password"
+            echo "K6_LOAD_EMAIL_PREFIX=cl22-load-"
+            echo "K6_LOAD_PASSWORD=$load_password"
+            echo "K6_BASE_URL=http://localhost:8080"
+            echo "SIM_INTERVAL_MS=1000"
+          } >> "$GITHUB_ENV"
+
+      - name: Set up k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Start the disposable backend and simulator stack
+        run: docker compose up -d --build --wait backend simulator
+
+      - name: Run 50-user booking and telemetry SLO scenarios
+        run: |
+          mkdir -p artifacts
+          k6 run tests/k6/slo.js
+
+      - name: Keep the k6 summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-slo-summary-${{ github.run_number }}
+          path: artifacts/k6-slo-summary.json
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail 200 backend simulator database rabbitmq
+
+      - name: Stop and remove the disposable stack
+        if: always()
+        run: docker compose down -v --remove-orphans
