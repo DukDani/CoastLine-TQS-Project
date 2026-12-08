@@ -21,8 +21,10 @@ public class FleetStatusController {
 
     /** Number of vehicles in each state, per hub. */
     @GetMapping("/status")
-    @Operation(summary = "Fleet status per hub", description = "Public. How many vehicles each hub has in each status.")
+    @Operation(summary = "Fleet status per hub", description = "Private - OPERATOR or ADMIN. How many vehicles each hub has in each status.")
     @ApiResponse(responseCode = "200", description = "One entry per hub")
+    @ApiResponse(responseCode = "401", description = "No token, or an invalid or expired one")
+    @ApiResponse(responseCode = "403", description = "The caller is not an OPERATOR or ADMIN")
     public List<HubFleetStatusDto> status() {
         return service.fleetStatus();
     }

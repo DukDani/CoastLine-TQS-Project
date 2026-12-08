@@ -21,8 +21,10 @@ public class VehicleController {
 
     @GetMapping
     @Operation(summary = "List the whole fleet",
-            description = "Public. Every vehicle with its status, battery, hub, last telemetry and any fault.")
+            description = "Private - OPERATOR, ADMIN or TECHNICIAN. Every vehicle with its status, battery, hub, last telemetry and any fault.")
     @ApiResponse(responseCode = "200", description = "All vehicles")
+    @ApiResponse(responseCode = "401", description = "No token, or an invalid or expired one")
+    @ApiResponse(responseCode = "403", description = "The caller is not an OPERATOR, ADMIN or TECHNICIAN")
     public List<VehicleDto> list() {
         return service.listVehicles();
     }
