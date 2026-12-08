@@ -65,6 +65,10 @@ coastline:
       # Stripe test mode only (sk_test_...); set it in .env or the environment, never commit it.
       secret-key: ${STRIPE_SECRET_KEY:}
       base-url: https://api.stripe.com
+  maintenance:
+    # Product Specification 2.2: high season is inclusive, 15 June through 15 September.
+    high-season-start: ${COASTLINE_HIGH_SEASON_START:--06-15}
+    high-season-end: ${COASTLINE_HIGH_SEASON_END:--09-15}
   security:
     # HS256 key for access tokens, at least 32 bytes. Set JWT_SECRET in production (the VM's .env);
     # left empty, a random key is generated at startup (tokens do not survive a restart).

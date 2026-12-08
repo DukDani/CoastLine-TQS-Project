@@ -36,7 +36,7 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --wait
 
       - name: Wait for the web UI and the API behind it
-        run: curl --fail --silent --retry 30 --retry-delay 2 --retry-connrefused "http://localhost:${FRONTEND_PORT}/api/vehicles" > /dev/null
+        run: curl --fail --silent --retry 30 --retry-delay 2 --retry-connrefused "http://localhost:${FRONTEND_PORT}/api/vehicles/available" > /dev/null
 
       - uses: actions/setup-node@v4
         with:

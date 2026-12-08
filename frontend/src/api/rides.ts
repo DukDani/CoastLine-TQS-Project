@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { Vehicle, VehicleType } from './vehicles'
+import type { ReservableVehicle, VehicleType } from './vehicles'
 
 export interface Booking {
   id: number
@@ -26,8 +26,8 @@ export async function getMyTrips(): Promise<Trip[]> {
   return data
 }
 
-export async function getAvailableVehicles(hub?: string, type?: VehicleType): Promise<Vehicle[]> {
-  const { data } = await api.get<Vehicle[]>('/vehicles/available', { params: { hub, type } })
+export async function getAvailableVehicles(hub?: string, type?: VehicleType): Promise<ReservableVehicle[]> {
+  const { data } = await api.get<ReservableVehicle[]>('/vehicles/available', { params: { hub, type } })
   return data
 }
 

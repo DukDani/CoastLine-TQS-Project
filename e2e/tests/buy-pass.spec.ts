@@ -19,7 +19,7 @@ async function signUpAsTourist(page: Page) {
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByLabel('Date of birth').fill(birth.toISOString().slice(0, 10))
   await page.getByRole('button', { name: 'Sign up' }).click()
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/rides')
 }
 
 test('a guest compares today\'s prices without logging in', async ({ page }) => {

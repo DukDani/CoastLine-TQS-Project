@@ -67,13 +67,33 @@ docker compose up --build        # optional: cp .env.example .env to override cr
 | Service | URL |
 |---|---|
 | Frontend | http://localhost:5173 (sign up at `/signup`, log in at `/login`) |
-| Backend API | http://localhost:8080/api/vehicles |
+| Public vehicle catalogue | http://localhost:8080/api/vehicles/available |
+| Internal fleet API (operator, admin or technician) | http://localhost:8080/api/vehicles |
 | Swagger UI | http://localhost:8080/swagger-ui.html |
 | Health | http://localhost:8080/actuator/health |
 | RabbitMQ management | http://localhost:15672 (`coastline` / `coastline`) |
 
 > If you ran an older version of the stack, reset volumes once with `docker compose down -v`
 > (the RabbitMQ user and DB schema management changed).
+
+### Maintenance API
+
+All maintenance endpoints require a bearer token. Operators and admins can list technicians and open tickets.
+Technicians can list only their own tickets, ordered by SLA deadline, and close tickets assigned to them.
+
+| Endpoint | Access | Purpose |
+|---|---|---|
+| `GET /api/maintenance/technicians` | Operator/admin | Lists technicians available for assignment |
+| `POST /api/maintenance/tickets` | Operator/admin | Opens a ticket; SLA is 4 h in high season and 24 h otherwise |
+| `GET /api/maintenance/tickets` | Technician | Lists assigned tickets, earliest deadline first |
+| `PATCH /api/maintenance/tickets/{id}/complete` | Assigned technician | Closes an open ticket and records closure time and SLA breach |
+
+Closing the final open ticket returns a vehicle in maintenance to available and clears its fault. A vehicle with
+another open ticket remains in maintenance; a retired vehicle is never restored. Closing after the deadline sets
+`slaBreached` to `true` in the response and stored ticket.
+
+The public `GET /api/vehicles/available` returns only reservable vehicle identifiers, types and hub codes.
+Full vehicle telemetry and fleet-state counts are restricted to operator/admin/technician roles.
 
 ### Running modules locally
 

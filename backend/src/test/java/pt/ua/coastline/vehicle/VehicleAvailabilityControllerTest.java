@@ -24,13 +24,18 @@ class VehicleAvailabilityControllerTest {
     @Test
     void passesHubAndTypeToTheService() throws Exception {
         when(service.findAvailable("HUB-CENTRO", VehicleType.E_BIKE)).thenReturn(List.of(
-                new VehicleDto("EB-001", VehicleType.E_BIKE, VehicleStatus.AVAILABLE, 88, true, "HUB-CENTRO", null)));
+                new ReservableVehicleDto("EB-001", VehicleType.E_BIKE, "HUB-CENTRO")));
 
         mvc.perform(get("/api/vehicles/available").param("hub", "HUB-CENTRO").param("type", "E_BIKE"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].code").value("EB-001"))
-                .andExpect(jsonPath("$[0].type").value("E_BIKE"));
+                .andExpect(jsonPath("$[0].type").value("E_BIKE"))
+                .andExpect(jsonPath("$[0].hubCode").value("HUB-CENTRO"))
+                .andExpect(jsonPath("$[0].status").doesNotExist())
+                .andExpect(jsonPath("$[0].fault").doesNotExist())
+                .andExpect(jsonPath("$[0].batteryLevel").doesNotExist())
+                .andExpect(jsonPath("$[0].lastTelemetryAt").doesNotExist());
     }
 
     @Test
