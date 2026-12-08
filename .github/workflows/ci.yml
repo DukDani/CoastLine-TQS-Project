@@ -188,7 +188,7 @@ jobs:
         run: docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml --env-file "$HOME/coastline/.env" up -d --build --remove-orphans --wait --wait-timeout 300
 
       - name: Smoke test through the public entry point
-        run: docker exec coastline-frontend wget -qO- http://127.0.0.1/api/vehicles > /dev/null
+        run: docker exec coastline-frontend wget -qO- http://127.0.0.1/api/vehicles/available > /dev/null
 
       - name: Show container logs
         if: failure()
