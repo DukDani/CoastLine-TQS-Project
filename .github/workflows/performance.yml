@@ -1,0 +1,47 @@
+name: Performance (k6 SLOs)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  k6-slo:
+    name: k6 SLO check against staging
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 10
+    env:
+      K6_BASE_URL: ${{ secrets.K6_BASE_URL }}
+      K6_LOAD_EMAIL_PREFIX: ${{ secrets.K6_LOAD_EMAIL_PREFIX }}
+      K6_LOAD_PASSWORD: ${{ secrets.K6_LOAD_PASSWORD }}
+      K6_METRICS_EMAIL: ${{ secrets.K6_METRICS_EMAIL }}
+      K6_METRICS_PASSWORD: ${{ secrets.K6_METRICS_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Validate staging configuration
+        run: |
+          test -n "$K6_BASE_URL"
+          test -n "$K6_LOAD_EMAIL_PREFIX"
+          test -n "$K6_LOAD_PASSWORD"
+          test -n "$K6_METRICS_EMAIL"
+          test -n "$K6_METRICS_PASSWORD"
+
+      - name: Run 50-user booking and telemetry SLO scenarios
+        run: |
+          mkdir -p artifacts
+          k6 run tests/k6/slo.js
+
+      - name: Keep the k6 summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-slo-summary-${{ github.run_number }}
+          path: artifacts/k6-slo-summary.json
+          if-no-files-found: warn
+          retention-days: 90

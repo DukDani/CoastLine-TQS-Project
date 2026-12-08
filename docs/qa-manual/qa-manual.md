@@ -259,7 +259,7 @@ deployment view of the Product Specification.
 | Integration | Adapters and persistence against real PostgreSQL and RabbitMQ (Testcontainers, Awaitility) | `*IT.java` | `./mvnw verify`, CI |
 | Acceptance (BDD) | Whole backend through the REST API, scenarios in Gherkin (Cucumber) | `src/test/resources/features/*.feature`, steps in `pt.ua.coastline.bdd` | `./mvnw verify`, CI |
 | End to end | Browser against the running stack (Playwright, chosen in CL-72) | `e2e/tests/*.spec.ts` | Separate workflow `e2e.yml` (on demand, nightly, PRs that touch `e2e/`) |
-| Performance | Named k6 scenarios and thresholds committed in Product Specification 4.2 | Executed from I4 | Separate workflow |
+| Performance | k6 SLO scenarios and thresholds in `tests/k6/slo.js` and section 5.4 | On demand in I4 against staging | `.github/workflows/performance.yml` |
 
 ## Principles
 
@@ -302,7 +302,32 @@ Xray in Jira holds one test plan per iteration. Each Gherkin scenario and test i
 its business rule by tag. CI uploads the JUnit and Cucumber XML files as an artifact in every run; they are
 imported into Xray against the iteration's test plan, and the test execution is attached to the sprint review.
 Coverage comes from JaCoCo and SonarCloud. The service-level objectives (Product Specification 4.2) are
-committed in I2 and each one names its k6 scenario and threshold; executable load tests are planned for I4.
+committed in I2 and each one names its k6 scenario and threshold. The I4 load test is run on demand against staging.
+
+## 5.4 SLO load tests
+
+After the workflow is available on the repository's default branch, the
+[Performance (k6 SLOs) workflow](https://github.com/DukDani/CoastLine-TQS-Project/actions/workflows/performance.yml)
+is dispatched manually against the staging environment. It runs `tests/k6/slo.js`; it is not part of the
+per-commit CI pipeline. Each run uploads `k6-slo-summary-<run number>` as an artifact for 90 days, including
+when a threshold fails. Link the run and record whether each threshold passed in the CL-22 issue/review.
+The initial isolated local Docker execution passed all thresholds; see the
+[CL-22 result summary](results/k6-slo-2026-12-08.md). This is local test evidence, not a deployed staging run.
+
+| SLO | k6 scenario / measurement | Threshold |
+|---|---|---|
+| SLO1 — booking latency | `booking_load`: 50 concurrent virtual tourists search available vehicles and each creates one future booking for the next high-season date; measure `POST /api/bookings` response time | p95 `< 500 ms` |
+| SLO3 — booking server-error rate | `booking_load`: valid `POST /api/bookings` requests returning HTTP 5xx | rate `< 1%`; the booking flow success guard also requires at least 99% HTTP 201 responses |
+| SLO2 — telemetry lag | `booking_load`: one designated iteration compares technical-metric telemetry counts before and after a 35-second observation while the simulator publishes 10 readings/s; read the backend p95 | p95 `< 5 s`; observed input rate must be at least 9.5 readings/s to validate the 10/s test setup |
+
+Configure the staging GitHub environment with `K6_BASE_URL`, `K6_LOAD_EMAIL_PREFIX`, `K6_LOAD_PASSWORD`,
+`K6_METRICS_EMAIL` and `K6_METRICS_PASSWORD`. The load account must be a tourist; the metrics account must be a
+municipality manager or admin. `K6_LOAD_EMAIL_PREFIX` names 50 distinct seeded tourists by appending `001` to
+`050` and `@example.test`. Before dispatch, staging must have at least 50 `AVAILABLE` vehicles and a simulator
+configured with ten vehicles at `SIM_INTERVAL_MS=1000` (10 readings/s). At least 50 available vehicles with
+codes `CL22NEXT-001` through `CL22NEXT-050` must be present. The flow reserves these vehicles, so use a
+disposable/resettable staging dataset and restore it before another run. A missing target,
+role, inventory, or telemetry rate is reported as a failed precondition/threshold, not as a passing SLO result.
 
 # Use of AI
 
