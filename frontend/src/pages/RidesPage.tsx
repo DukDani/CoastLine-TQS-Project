@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { isAxiosError } from 'axios'
 import { Bike, CalendarClock, Clock3, MapPin, Zap } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { bookVehicle, finishTrip, getAvailableVehicles, getMyBookings, getMyTrips, startTrip, unlockBooking, type Booking, type Trip } from '../api/rides'
 import type { ReservableVehicle, VehicleType } from '../api/vehicles'
 import { useAuth } from '../auth/useAuth'
@@ -25,6 +26,14 @@ function problemMessage(error: unknown): string {
     if (detail) return detail
   }
   return 'Não foi possível concluir o pedido. Tenta novamente.'
+}
+
+/** An unlock without a valid pass or single trip (BR6) points the tourist to the passes page. */
+function unlockMessage(error: unknown): ReactNode {
+  if (isAxiosError(error) && error.response?.status === 402) {
+    return <>Precisas de um passe ou de uma viagem simples para desbloquear um veículo. <Link to="/passes" className="font-semibold underline">Comprar um passe</Link></>
+  }
+  return problemMessage(error)
 }
 
 interface EndTripProblem {
@@ -63,7 +72,7 @@ export default function RidesPage() {
   const [now, setNow] = useState(Date.now())
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ReactNode>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
@@ -125,7 +134,7 @@ export default function RidesPage() {
       setTrips((current) => [started, ...current])
       void getAvailableVehicles(selectedHub || undefined, selectedType || undefined).then(setVehicles).catch(() => undefined)
     } catch (reason) {
-      setError(problemMessage(reason))
+      setError(unlockMessage(reason))
     } finally {
       setBusy(false)
     }
@@ -140,7 +149,7 @@ export default function RidesPage() {
       setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, status: 'UNLOCKED' } : item))
       setNotice(`Viagem iniciada com ${started.vehicleCode}.`)
     } catch (reason) {
-      setError(problemMessage(reason))
+      setError(unlockMessage(reason))
     } finally {
       setBusy(false)
     }

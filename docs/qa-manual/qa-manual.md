@@ -92,9 +92,9 @@ CL-14.
 | BR3 | Zone and hub capacity | US3.3, US4.1 | Unit, Gherkin | Planned (I2) |
 | BR4 | Trips end within 30 m of a hub | US3.3 | Unit, Gherkin | Planned (I2) |
 | BR5 | Maximum duration, overtime | US2.2, US4.2 | Unit | Planned (I3) |
-| BR6 | Pass validity | US2.1 | Unit | Planned (I3) |
+| BR6 | Pass validity | US2.1 | Unit, Gherkin | Unit covers the start at the first unlock and 23:59:59 on the last day (Lisbon time), and the single trip used once; Gherkin (`buy_pass.feature`) covers buying and unlocking with and without a pass |
 | BR7 | Deposit hold | US2.2 | Integration (payment sandbox) | Planned (I3) |
-| BR8 | One season per date | US2.1, US4.1 | Unit | Planned (I2 and I3) |
+| BR8 | One season per date | US2.1, US4.1 | Unit, integration, Gherkin | Unit covers the precedence EVENT > HIGH > MID > LOW and the LOW default; integration checks the seeded calendar; Gherkin covers the price of each product per season. US4.1 caps planned (I3) |
 | BR9 | One active trip per tourist | US3.2 | Unit | Planned (I2) |
 | BR10 | No overlapping bookings | US3.2 | Unit, concurrency | Planned (I2) |
 | BR11 | Unstarted bookings expire | US3.2 | Unit | Planned (I2) |
@@ -183,7 +183,10 @@ I1 baseline (`main` at the walking skeleton and the I1 report), are below. All t
 - **Secrets.** Never committed. Local settings come from environment variables; `.env.example` lists names and
   safe development defaults. The access-token signing key (`JWT_SECRET`) exists only in the deployment VM's
   `.env`; without it the backend generates a random key at startup. The first admin account comes from
-  `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the same `.env`, never from a migration or seed file. The CI workflow declares minimal permissions (`contents: read`, `checks: write`,
+  `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the same `.env`, never from a migration or seed file. Payments use the
+  in-app sandbox by default; with `PAYMENT_PROVIDER=stripe` the backend refuses any `STRIPE_SECRET_KEY` that is not a
+  Stripe test key (`sk_test_`), so no real card can be charged. Cards are always provider tokens, never card numbers,
+  and the tourist's email is not sent to the provider. The CI workflow declares minimal permissions (`contents: read`, `checks: write`,
   `pull-requests: read`).
 - **Dependencies.** Dependabot opens update pull requests for Maven, npm, Docker base images and GitHub Actions;
   they go through the same CI and review as any other change.
