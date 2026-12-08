@@ -186,9 +186,9 @@ export default function PassesPage() {
       </section>
 
       {isTourist && (
-        <section className="space-y-3">
+        <section aria-labelledby="your-passes" className="space-y-3">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Your passes</h2>
+            <h2 id="your-passes" className="text-lg font-semibold text-slate-900">Your passes</h2>
             <p className="mt-1 text-sm text-slate-500">Each unlock uses your active pass first, then the oldest one not started yet.</p>
           </div>
           {passes.length === 0 ? (

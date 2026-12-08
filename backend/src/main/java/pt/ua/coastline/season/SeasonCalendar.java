@@ -25,7 +25,11 @@ public class SeasonCalendar {
         return season;
     }
 
-    /** Today's season, where "today" is the date in the town (the clock's zone). */
+    /**
+     * Today's season, where "today" is the date in the town (the clock's zone). It calls {@link #seasonOn} through
+     * {@code this}, which skips the proxy, so it declares the same read-only transaction itself.
+     */
+    @Transactional(readOnly = true)
     public Season currentSeason() {
         return seasonOn(LocalDate.now(clock));
     }

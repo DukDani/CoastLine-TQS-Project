@@ -39,8 +39,10 @@ test('a tourist buys a day pass with the test card', async ({ page }) => {
   await page.getByRole('button', { name: 'Buy day pass' }).click()
 
   await expect(page.getByRole('status')).toContainText('Day pass bought')
-  await expect(page.getByText('Its validity starts at your first unlock.')).toBeVisible()
-  await expect(page.getByText('Not started', { exact: true })).toBeVisible()
+  // the purchase notice repeats the validity text, so look inside the list of passes
+  const myPasses = page.getByRole('region', { name: 'Your passes' })
+  await expect(myPasses.getByText('Its validity starts at your first unlock.')).toBeVisible()
+  await expect(myPasses.getByText('Not started', { exact: true })).toBeVisible()
 })
 
 test('a declined card buys nothing', async ({ page }) => {
@@ -51,5 +53,5 @@ test('a declined card buys nothing', async ({ page }) => {
   await page.getByRole('button', { name: 'Buy single trip' }).click()
 
   await expect(page.getByRole('alert')).toContainText('The payment was declined')
-  await expect(page.getByText('You have no passes yet.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Your passes' }).getByText('You have no passes yet.')).toBeVisible()
 })
