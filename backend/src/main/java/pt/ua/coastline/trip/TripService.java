@@ -97,6 +97,16 @@ public class TripService {
                 .toList();
     }
 
+    /** One of the caller's trips; another tourist's trip is refused (US3.4). */
+    @Transactional(readOnly = true)
+    public TripDto get(String userEmail, Long tripId) {
+        Trip trip = trips.findById(tripId).orElseThrow(() -> new TripNotFoundException(tripId));
+        if (!trip.getUserEmail().equals(userEmail)) {
+            throw new NotYourTripException(tripId);
+        }
+        return TripDto.from(trip);
+    }
+
     /**
      * Ends only the caller's active trip and returns its vehicle to a safe locked state. The trip can end only
      * where the vehicle is at a hub that has space (US3.3: BR4, BR3); otherwise it stays active.

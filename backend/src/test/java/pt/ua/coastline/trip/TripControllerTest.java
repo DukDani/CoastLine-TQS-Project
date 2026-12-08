@@ -48,6 +48,30 @@ class TripControllerTest {
     }
 
     @Test
+    void aTouristGetsOneOfTheirTrips() throws Exception {
+        when(service.get("ana.viagem@example.com", 5L))
+                .thenReturn(new TripDto(5L, "UB-001", Instant.parse("2026-12-05T10:00:00Z"), null));
+
+        mvc.perform(get("/api/trips/5").with(tourist()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vehicleCode").value("UB-001"));
+    }
+
+    @Test
+    void anotherTouristsTripIsForbidden() throws Exception {
+        when(service.get("ana.viagem@example.com", 5L)).thenThrow(new NotYourTripException(5L));
+
+        mvc.perform(get("/api/trips/5").with(tourist())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anUnknownTripIsNotFound() throws Exception {
+        when(service.get("ana.viagem@example.com", 5L)).thenThrow(new TripNotFoundException(5L));
+
+        mvc.perform(get("/api/trips/5").with(tourist())).andExpect(status().isNotFound());
+    }
+
+    @Test
     void aTouristGetsTheirTripHistory() throws Exception {
         when(service.list("ana.viagem@example.com"))
                 .thenReturn(List.of(new TripDto(5L, "UB-001", Instant.parse("2026-12-05T10:00:00Z"), null)));

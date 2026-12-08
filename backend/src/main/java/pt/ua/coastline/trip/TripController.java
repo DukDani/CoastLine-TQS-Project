@@ -27,6 +27,12 @@ public class TripController {
         return service.list(token.getSubject());
     }
 
+    /** One of the caller's trips: 404 when unknown, 403 when it belongs to another tourist. */
+    @GetMapping("/{id}")
+    public TripDto get(@AuthenticationPrincipal Jwt token, @PathVariable("id") Long id) {
+        return service.get(token.getSubject(), id);
+    }
+
     /** Tourist action (the token's subject is the tourist). 404 unknown vehicle, 409 not available or BR9. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

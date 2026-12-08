@@ -338,6 +338,27 @@ class TripServiceTest {
     }
 
     @Test
+    void aTouristGetsTheirOwnTrip() {
+        when(trips.findById(7L)).thenReturn(Optional.of(new Trip("UB-001", TOURIST, NOW.minusSeconds(600))));
+
+        assertThat(service.get(TOURIST, 7L).vehicleCode()).isEqualTo("UB-001");
+    }
+
+    @Test
+    void anotherTouristsTripIsRefused() {
+        when(trips.findById(7L)).thenReturn(Optional.of(new Trip("UB-001", "rui@example.com", NOW.minusSeconds(600))));
+
+        assertThatThrownBy(() -> service.get(TOURIST, 7L)).isInstanceOf(NotYourTripException.class);
+    }
+
+    @Test
+    void anUnknownTripCannotBeRead() {
+        when(trips.findById(7L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.get(TOURIST, 7L)).isInstanceOf(TripNotFoundException.class);
+    }
+
+    @Test
     void anUnknownTripIsNotFound() {
         when(trips.findByIdForUpdate(7L)).thenReturn(Optional.empty());
 

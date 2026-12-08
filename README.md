@@ -166,6 +166,7 @@ values.
 | `GET /api/vehicles/available?hub=HUB-CENTRO&type=E_BIKE` | Public | Lists available vehicles, optionally filtered by hub and type |
 | `POST /api/trips` | Tourist | Starts a trip immediately; body: `{"vehicleCode":"EB-001"}` |
 | `GET /api/trips` | Tourist | Lists only the caller's trip history, newest first |
+| `GET /api/trips/{id}` | Tourist | One of the caller's trips; 403 if it belongs to another tourist |
 | `POST /api/trips/{id}/end` | Tourist | Ends the caller's active trip and locks the vehicle, only within 30 m of a hub (BR4) that has space (BR3). A full hub answers 409 with `suggestedHub`, the nearest hub with space |
 | `POST /api/bookings` | Tourist | Reserves a vehicle for a future interval |
 | `GET /api/bookings` | Tourist | Lists only the caller's reservations, including expired and unlocked ones |
@@ -182,6 +183,7 @@ history across reloads. End-of-trip hub-distance and capacity rules (BR3/BR4) re
 | `GET /api/passes/offers` | Public | Today's season (BR8) and the price of each product, in euro cents |
 | `POST /api/passes` | Tourist | Buys a product at today's price; body: `{"product":"DAY","paymentMethod":"pm_card_visa"}`. 402 if the card is declined, 502 if the payment provider is not available (nothing is charged) |
 | `GET /api/passes` | Tourist | Lists the caller's passes with their state (`NOT_STARTED`, `ACTIVE`, `USED`, `EXPIRED`) |
+| `GET /api/dashboard` | Tourist | The caller's dashboard (US3.4): active and past trips with duration and overtime cost (BR5), current pass, and every charge (pass, deposit hold per BR7, overtime) with the total charged, in euro cents |
 
 Products are a single trip and day, 3-day and 7-day passes. Every date has exactly one season, `LOW`, `MID`, `HIGH`
 or `EVENT` (BR8); the season calendar and the prices per season are seeded by Flyway. A pass starts at its first
