@@ -12,7 +12,9 @@ public record MaintenanceTicketDto(
         int slaHours,
         Instant openedAt,
         Instant deadlineAt,
-        MaintenanceTicketStatus status) {
+        MaintenanceTicketStatus status,
+        Instant closedAt,
+        boolean slaBreached) {
 
     public static MaintenanceTicketDto from(MaintenanceTicket ticket) {
         return new MaintenanceTicketDto(
@@ -25,6 +27,8 @@ public record MaintenanceTicketDto(
                 ticket.getSlaHours(),
                 ticket.getOpenedAt(),
                 ticket.getDeadlineAt(),
-                ticket.getStatus());
+                ticket.getStatus(),
+                ticket.getClosedAt(),
+                ticket.isSlaBreached());
     }
 }

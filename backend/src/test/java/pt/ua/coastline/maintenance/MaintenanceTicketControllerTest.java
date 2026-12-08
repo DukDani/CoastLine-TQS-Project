@@ -67,6 +67,47 @@ class MaintenanceTicketControllerTest {
     }
 
     @Test
+    void technicianCanListAndCompleteTheirTickets() throws Exception {
+        when(service.listTicketsForTechnician(TECHNICIAN)).thenReturn(List.of(ticket()));
+        when(service.completeTicket(7L, TECHNICIAN)).thenReturn(closedTicket());
+
+        mvc.perform(get("/api/maintenance/tickets").with(auth(TECHNICIAN, Role.TECHNICIAN)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].deadlineAt").exists());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/api/maintenance/tickets/7/complete").with(auth(TECHNICIAN, Role.TECHNICIAN)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED"))
+                .andExpect(jsonPath("$.slaBreached").value(true));
+    }
+
+    @Test
+    void operatorCannotReadOrCompleteTechnicianTickets() throws Exception {
+        mvc.perform(get("/api/maintenance/tickets").with(auth(OPERATOR, Role.OPERATOR)))
+                .andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/api/maintenance/tickets/7/complete").with(auth(OPERATOR, Role.OPERATOR)))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void technicianTicketErrorsAreTranslatedToHttpResponses() throws Exception {
+        when(service.completeTicket(7L, TECHNICIAN)).thenThrow(
+                new MaintenanceTicketNotFoundException(7L),
+                new MaintenanceTicketNotAssignedException(7L),
+                new MaintenanceTicketAlreadyClosedException(7L));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/api/maintenance/tickets/7/complete").with(auth(TECHNICIAN, Role.TECHNICIAN)))
+                .andExpect(status().isNotFound());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/api/maintenance/tickets/7/complete").with(auth(TECHNICIAN, Role.TECHNICIAN)))
+                .andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/api/maintenance/tickets/7/complete").with(auth(TECHNICIAN, Role.TECHNICIAN)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void maintenanceErrorsAreTranslatedToHttpResponses() throws Exception {
         when(service.openTicket(org.mockito.ArgumentMatchers.eq(OPERATOR), any(MaintenanceTicketRequest.class)))
                 .thenThrow(new VehicleNotFoundException("ES-001"),
@@ -94,6 +135,14 @@ class MaintenanceTicketControllerTest {
     private static MaintenanceTicketDto ticket() {
         Instant opened = Instant.parse("2026-07-01T10:00:00Z");
         return new MaintenanceTicketDto(7L, "ES-001", "Brake repair", OPERATOR, TECHNICIAN,
-                MaintenanceSlaSeason.HIGH, 4, opened, opened.plusSeconds(4 * 3600L), MaintenanceTicketStatus.OPEN);
+                MaintenanceSlaSeason.HIGH, 4, opened, opened.plusSeconds(4 * 3600L),
+                MaintenanceTicketStatus.OPEN, null, false);
+    }
+
+    private static MaintenanceTicketDto closedTicket() {
+        Instant opened = Instant.parse("2026-07-01T10:00:00Z");
+        return new MaintenanceTicketDto(7L, "ES-001", "Brake repair", OPERATOR, TECHNICIAN,
+                MaintenanceSlaSeason.HIGH, 4, opened, opened.plusSeconds(4 * 3600L),
+                MaintenanceTicketStatus.CLOSED, opened.plusSeconds(5 * 3600L), true);
     }
 }
