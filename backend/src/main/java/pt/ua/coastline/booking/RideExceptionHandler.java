@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pt.ua.coastline.hub.HubFullException;
 import pt.ua.coastline.hub.HubSuggestion;
 import pt.ua.coastline.hub.OutsideHubException;
+import pt.ua.coastline.pass.NoValidPassException;
 import pt.ua.coastline.trip.ActiveTripException;
 import pt.ua.coastline.trip.TripController;
 import pt.ua.coastline.trip.TripAlreadyEndedException;
@@ -18,6 +19,12 @@ import pt.ua.coastline.vehicle.VehicleNotFoundException;
 /** Error answers of booking and unlocking (US3.2): 400 bad period, 403 not yours, 404 unknown, 409 not allowed now. */
 @RestControllerAdvice(assignableTypes = {BookingController.class, TripController.class})
 class RideExceptionHandler {
+
+    /** US2.1: 402 when nothing the tourist bought covers the unlock, so the answer is to buy a pass. */
+    @ExceptionHandler(NoValidPassException.class)
+    ProblemDetail handleNoValidPass(NoValidPassException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.PAYMENT_REQUIRED, ex.getMessage());
+    }
 
     /** BR4: 409 when the vehicle is not within 30 m of a hub (or its position is unknown). */
     @ExceptionHandler(OutsideHubException.class)

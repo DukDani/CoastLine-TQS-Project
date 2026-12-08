@@ -34,10 +34,19 @@ public class Trip {
     @Column(name = "ended_at")
     private Instant endedAt;
 
+    /** The pass the unlock used (US2.1); empty for trips from before passes existed. */
+    @Column(name = "pass_id")
+    private Long passId;
+
     public Trip(String vehicleCode, String userEmail, Instant startedAt) {
+        this(vehicleCode, userEmail, startedAt, null);
+    }
+
+    public Trip(String vehicleCode, String userEmail, Instant startedAt, Long passId) {
         this.vehicleCode = vehicleCode;
         this.userEmail = userEmail;
         this.startedAt = startedAt;
+        this.passId = passId;
     }
 
     public void finish(Instant endedAt) {

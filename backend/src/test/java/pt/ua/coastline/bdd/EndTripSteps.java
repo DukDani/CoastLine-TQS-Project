@@ -24,6 +24,7 @@ import pt.ua.coastline.hub.HubRepository;
 import pt.ua.coastline.identity.AppUser;
 import pt.ua.coastline.identity.Role;
 import pt.ua.coastline.identity.TokenService;
+import pt.ua.coastline.pass.PassRepository;
 import pt.ua.coastline.trip.Trip;
 import pt.ua.coastline.trip.TripRepository;
 import pt.ua.coastline.vehicle.Vehicle;
@@ -55,6 +56,11 @@ public class EndTripSteps {
     private TripRepository trips;
 
     @Autowired
+    private PassRepository passes;
+
+    private RidingPass ridingPass;
+
+    @Autowired
     private TokenService tokens;
 
     @Value("${local.server.port}")
@@ -67,6 +73,9 @@ public class EndTripSteps {
 
     @After
     public void removeCreatedData() {
+        if (ridingPass != null) {
+            ridingPass.removeAll();
+        }
         for (String code : createdVehicles) {
             trips.deleteAll(trips.findByVehicleCode(code));
             vehicles.findByCode(code).ifPresent(vehicles::delete);
@@ -214,7 +223,16 @@ public class EndTripSteps {
 
     /** Who logs in is covered by tourist_signup_login.feature; here only the subject and role of the token matter. */
     private String touristToken(String email) {
+        giveRidingPass(email);
         AppUser tourist = new AppUser(email, "not-used", LocalDate.of(1990, 1, 1), Role.TOURIST);
         return tokens.issue(tourist).accessToken();
+    }
+
+    /** Unlocking needs a pass (US2.1); see {@link RidingPass}. */
+    private void giveRidingPass(String email) {
+        if (ridingPass == null) {
+            ridingPass = new RidingPass(passes);
+        }
+        ridingPass.giveTo(email);
     }
 }

@@ -21,6 +21,7 @@ import pt.ua.coastline.hub.HubRepository;
 import pt.ua.coastline.identity.AppUser;
 import pt.ua.coastline.identity.Role;
 import pt.ua.coastline.identity.TokenService;
+import pt.ua.coastline.pass.PassRepository;
 import pt.ua.coastline.trip.TripRepository;
 import pt.ua.coastline.vehicle.Vehicle;
 import pt.ua.coastline.vehicle.VehicleRepository;
@@ -44,6 +45,11 @@ public class KpiSteps {
     private TripRepository trips;
 
     @Autowired
+    private PassRepository passes;
+
+    private RidingPass ridingPass;
+
+    @Autowired
     private HubRepository hubs;
 
     @Value("${local.server.port}")
@@ -55,6 +61,9 @@ public class KpiSteps {
 
     @After
     public void removeCreatedData() {
+        if (ridingPass != null) {
+            ridingPass.removeAll();
+        }
         for (String code : createdVehicles) {
             trips.deleteAll(trips.findByVehicleCode(code));
             vehicles.findByCode(code).ifPresent(vehicles::delete);
@@ -186,11 +195,22 @@ public class KpiSteps {
     }
 
     private String tokenFor(Role role, String email) {
+        if (role == Role.TOURIST) {
+            giveRidingPass(email);
+        }
         AppUser user = new AppUser(email, "not-used", LocalDate.of(1990, 1, 1), role);
         return tokens.issue(user).accessToken();
     }
 
     private RestClient client() {
         return RestClient.create("http://localhost:" + port);
+    }
+
+    /** Unlocking needs a pass (US2.1); see {@link RidingPass}. */
+    private void giveRidingPass(String email) {
+        if (ridingPass == null) {
+            ridingPass = new RidingPass(passes);
+        }
+        ridingPass.giveTo(email);
     }
 }
