@@ -37,7 +37,8 @@ public class SecurityConfig {
                                 .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name())
                         .requestMatchers(HttpMethod.POST, "/api/hubs", "/api/vehicles")
                                 .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name())
-                        .requestMatchers("/api/trips/**", "/api/bookings/**").hasRole(Role.TOURIST.name())
+                        .requestMatchers(HttpMethod.GET, "/api/passes/offers").permitAll()
+                        .requestMatchers("/api/trips/**", "/api/bookings/**", "/api/passes/**").hasRole(Role.TOURIST.name())
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
         return http.build();

@@ -58,6 +58,9 @@ coastline:
     telemetry-lag-p95-target-seconds: 5
   kpis:
     availability-target-percent: 97
+  payment:
+    # sandbox: in-process test gateway (default; no key needed). stripe: Stripe test mode (needs STRIPE_SECRET_KEY).
+    provider: ${PAYMENT_PROVIDER:sandbox}
   security:
     # HS256 key for access tokens, at least 32 bytes. Set JWT_SECRET in production (the VM's .env);
     # left empty, a random key is generated at startup (tokens do not survive a restart).
