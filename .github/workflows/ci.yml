@@ -1,12 +1,13 @@
 name: CI
 
 on:
-  # Feature branches are checked through their pull request: SonarCloud's free plan analyses only
-  # main and pull requests, so a push run on any other branch fails its quality gate.
+  # Feature branches go into Dev and Dev goes into main, each through a pull request. Feature branches are
+  # checked through their pull request. SonarCloud's free plan analyses only main and pull requests, so a
+  # push to Dev builds and tests without the SonarCloud step.
   push:
-    branches: [main]
+    branches: [main, Dev]
   pull_request:
-    branches: [main]
+    branches: [main, Dev]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -44,7 +45,7 @@ jobs:
         run: ./mvnw -B verify
 
       - name: SonarCloud analysis + quality gate
-        if: ${{ env.SONAR_TOKEN != '' }}
+        if: ${{ env.SONAR_TOKEN != '' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
         run: ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.qualitygate.wait=true
 
       - name: Publish test report
@@ -123,7 +124,7 @@ jobs:
         run: ./mvnw -B verify
 
       - name: SonarCloud analysis + quality gate
-        if: ${{ env.SONAR_TOKEN != '' }}
+        if: ${{ env.SONAR_TOKEN != '' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
         run: ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.qualitygate.wait=true
 
       - name: Upload test results

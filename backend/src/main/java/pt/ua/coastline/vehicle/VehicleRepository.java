@@ -22,6 +22,9 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
     List<Vehicle> findAllByOrderByCodeAsc();
 
+    /** Vehicles assigned to a hub that are not out on a trip: what the hub holds (BR3). */
+    long countByHubCodeAndStatusNot(String hubCode, VehicleStatus status);
+
     List<Vehicle> findByStatusAndBatteryLevelGreaterThanEqualOrderByCodeAsc(VehicleStatus status, int minBattery);
 
     @Modifying

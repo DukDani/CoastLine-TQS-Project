@@ -159,7 +159,7 @@ values.
 | `GET /api/vehicles/available?hub=HUB-CENTRO&type=E_BIKE` | Public | Lists available vehicles, optionally filtered by hub and type |
 | `POST /api/trips` | Tourist | Starts a trip immediately; body: `{"vehicleCode":"EB-001"}` |
 | `GET /api/trips` | Tourist | Lists only the caller's trip history, newest first |
-| `POST /api/trips/{id}/end` | Tourist | Ends the caller's active trip and locks the vehicle |
+| `POST /api/trips/{id}/end` | Tourist | Ends the caller's active trip and locks the vehicle, only within 30 m of a hub (BR4) that has space (BR3). A full hub answers 409 with `suggestedHub`, the nearest hub with space |
 | `POST /api/bookings` | Tourist | Reserves a vehicle for a future interval |
 | `GET /api/bookings` | Tourist | Lists only the caller's reservations, including expired and unlocked ones |
 | `POST /api/bookings/{id}/unlock` | Tourist | Starts a trip from the caller's reservation during its unlock window |

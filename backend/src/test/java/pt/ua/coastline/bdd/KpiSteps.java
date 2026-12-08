@@ -16,10 +16,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
+import pt.ua.coastline.hub.Hub;
+import pt.ua.coastline.hub.HubRepository;
 import pt.ua.coastline.identity.AppUser;
 import pt.ua.coastline.identity.Role;
 import pt.ua.coastline.identity.TokenService;
 import pt.ua.coastline.trip.TripRepository;
+import pt.ua.coastline.vehicle.Vehicle;
 import pt.ua.coastline.vehicle.VehicleRepository;
 
 /**
@@ -39,6 +42,9 @@ public class KpiSteps {
 
     @Autowired
     private TripRepository trips;
+
+    @Autowired
+    private HubRepository hubs;
 
     @Value("${local.server.port}")
     private int port;
@@ -80,6 +86,12 @@ public class KpiSteps {
                 .body("{\"vehicleCode\":\"" + code + "\"}")
                 .retrieve()
                 .body(JSON_OBJECT);
+        // a trip ends only at a hub (BR4): the vehicle is at the hub it was registered at
+        Vehicle vehicle = vehicles.findByCode(code).orElseThrow();
+        Hub hub = hubs.findByCode(vehicle.getHubCode()).orElseThrow();
+        vehicle.setLatitude(hub.getLatitude());
+        vehicle.setLongitude(hub.getLongitude());
+        vehicles.save(vehicle);
         int status = client().post()
                 .uri("/api/trips/{id}/end", trip.get("id"))
                 .headers(headers -> headers.setBearerAuth(token))

@@ -4,6 +4,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import pt.ua.coastline.hub.HubFullException;
+import pt.ua.coastline.hub.HubSuggestion;
+import pt.ua.coastline.hub.OutsideHubException;
 import pt.ua.coastline.trip.ActiveTripException;
 import pt.ua.coastline.trip.TripController;
 import pt.ua.coastline.trip.TripAlreadyEndedException;
@@ -15,6 +18,23 @@ import pt.ua.coastline.vehicle.VehicleNotFoundException;
 /** Error answers of booking and unlocking (US3.2): 400 bad period, 403 not yours, 404 unknown, 409 not allowed now. */
 @RestControllerAdvice(assignableTypes = {BookingController.class, TripController.class})
 class RideExceptionHandler {
+
+    /** BR4: 409 when the vehicle is not within 30 m of a hub (or its position is unknown). */
+    @ExceptionHandler(OutsideHubException.class)
+    ProblemDetail handleOutsideHub(OutsideHubException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** BR3: 409 when the hub is full; {@code suggestedHub} is the nearest hub with space, if there is one. */
+    @ExceptionHandler(HubFullException.class)
+    ProblemDetail handleHubFull(HubFullException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        HubSuggestion suggestion = ex.getSuggestion();
+        if (suggestion != null) {
+            problem.setProperty("suggestedHub", suggestion);
+        }
+        return problem;
+    }
 
     @ExceptionHandler(InvalidBookingPeriodException.class)
     ProblemDetail handleInvalidPeriod(InvalidBookingPeriodException ex) {

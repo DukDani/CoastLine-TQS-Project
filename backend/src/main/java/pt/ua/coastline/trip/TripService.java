@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pt.ua.coastline.hub.HubParkingService;
 import pt.ua.coastline.vehicle.Vehicle;
 import pt.ua.coastline.vehicle.VehicleNotFoundException;
 import pt.ua.coastline.vehicle.VehicleRepository;
@@ -17,16 +18,19 @@ public class TripService {
 
     private final VehicleRepository vehicles;
     private final TripRepository trips;
+    private final HubParkingService parking;
     private final Clock clock;
     private final int minBattery;
 
     public TripService(
             VehicleRepository vehicles,
             TripRepository trips,
+            HubParkingService parking,
             Clock clock,
             @Value("${coastline.telemetry.low-battery-threshold:15}") int minBattery) {
         this.vehicles = vehicles;
         this.trips = trips;
+        this.parking = parking;
         this.clock = clock;
         this.minBattery = minBattery;
     }
@@ -83,7 +87,10 @@ public class TripService {
                 .toList();
     }
 
-    /** Ends only the caller's active trip and returns its vehicle to a safe locked state. */
+    /**
+     * Ends only the caller's active trip and returns its vehicle to a safe locked state. The trip can end only
+     * where the vehicle is at a hub that has space (US3.3: BR4, BR3); otherwise it stays active.
+     */
     @Transactional
     public TripDto finish(String userEmail, Long tripId) {
         Trip trip = trips.findByIdForUpdate(tripId)
@@ -100,6 +107,8 @@ public class TripService {
         if (vehicle.getStatus() != VehicleStatus.IN_USE && vehicle.getStatus() != VehicleStatus.MAINTENANCE) {
             throw new VehicleNotAvailableException(vehicle.getCode());
         }
+
+        parking.park(vehicle);
 
         VehicleStatus previous = vehicle.getStatus();
         if (previous == VehicleStatus.IN_USE) {
