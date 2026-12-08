@@ -99,8 +99,8 @@ CL-14.
 | BR10 | No overlapping bookings | US3.2 | Unit, concurrency | Planned (I2) |
 | BR11 | Unstarted bookings expire | US3.2 | Unit | Planned (I2) |
 | BR12 | Speed limit per zone | US4.2 | Unit | Planned (I3) |
-| BR13 | Valid lifecycle transitions only | US5.2 | Unit, Gherkin | In progress (CL-50) |
-| BR14 | SLA deadline by season | US6.1 | Unit, Gherkin | Unit tests cover inclusive high-season boundaries and year-crossing rules; CL-51 Gherkin covers 4 h high-season and 24 h other-season deadlines and rejects maintenance interruption for a vehicle in use |
+| BR13 | Valid lifecycle transitions only | US5.2, US6.2 | Unit, Gherkin | CL-52 covers return to Available after the final open ticket, preserving Maintenance when another ticket is open, and not restoring Retired vehicles |
+| BR14 | SLA deadline by season and breach recording | US6.1, US6.2 | Unit, Gherkin | CL-51 covers 4 h high-season and 24 h other-season deadlines; CL-52 records a breach when closure is after the deadline |
 
 Boundary values come from the Product Specification (for example 14 % refused and 15 % accepted for BR2) and
 are tested on both sides of the boundary.

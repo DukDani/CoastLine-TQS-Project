@@ -15,6 +15,9 @@ export interface MaintenanceTicket {
   slaHours: number
   openedAt: string
   deadlineAt: string
+  status: 'OPEN' | 'CLOSED'
+  closedAt: string | null
+  slaBreached: boolean
 }
 
 export interface NewMaintenanceTicket {
@@ -30,6 +33,16 @@ export async function getMaintenanceTechnicians(): Promise<MaintenanceTechnician
 
 export async function openMaintenanceTicket(ticket: NewMaintenanceTicket): Promise<MaintenanceTicket> {
   const { data } = await api.post<MaintenanceTicket>('/maintenance/tickets', ticket)
+  return data
+}
+
+export async function getMaintenanceTickets(): Promise<MaintenanceTicket[]> {
+  const { data } = await api.get<MaintenanceTicket[]>('/maintenance/tickets')
+  return data
+}
+
+export async function completeMaintenanceTicket(ticketId: number): Promise<MaintenanceTicket> {
+  const { data } = await api.patch<MaintenanceTicket>(`/maintenance/tickets/${ticketId}/complete`)
   return data
 }
 

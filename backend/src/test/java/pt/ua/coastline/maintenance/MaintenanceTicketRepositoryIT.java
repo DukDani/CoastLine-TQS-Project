@@ -35,4 +35,29 @@ class MaintenanceTicketRepositoryIT {
                     assertThat(ticket.getStatus()).isEqualTo(MaintenanceTicketStatus.OPEN);
                 });
     }
+
+    @Test
+    void listsOnlyTechniciansTicketsInDeadlineOrderAndPersistsClosureDetails() {
+        Instant openedAt = Instant.parse("2026-07-01T10:00:00Z");
+        MaintenanceTicket later = repository.saveAndFlush(new MaintenanceTicket(
+                "CL52-IT-LATE", "Later repair", "operator@example.com", "tech@example.com",
+                MaintenanceSlaSeason.HIGH, 4, openedAt, openedAt.plusSeconds(4 * 3600L)));
+        MaintenanceTicket sooner = repository.saveAndFlush(new MaintenanceTicket(
+                "CL52-IT-SOON", "Sooner repair", "operator@example.com", "tech@example.com",
+                MaintenanceSlaSeason.HIGH, 4, openedAt, openedAt.plusSeconds(2 * 3600L)));
+        repository.saveAndFlush(new MaintenanceTicket(
+                "CL52-IT-OTHER", "Other technician", "operator@example.com", "other@example.com",
+                MaintenanceSlaSeason.HIGH, 4, openedAt, openedAt.plusSeconds(60)));
+
+        assertThat(repository.findByTechnicianEmailOrderByDeadlineAtAscIdAsc("tech@example.com"))
+                .extracting(MaintenanceTicket::getId).containsExactly(sooner.getId(), later.getId());
+
+        Instant closedAt = later.getDeadlineAt().plusSeconds(1);
+        later.complete(closedAt);
+        repository.flush();
+        MaintenanceTicket loaded = repository.findById(later.getId()).orElseThrow();
+        assertThat(loaded.getStatus()).isEqualTo(MaintenanceTicketStatus.CLOSED);
+        assertThat(loaded.getClosedAt()).isEqualTo(closedAt);
+        assertThat(loaded.isSlaBreached()).isTrue();
+    }
 }

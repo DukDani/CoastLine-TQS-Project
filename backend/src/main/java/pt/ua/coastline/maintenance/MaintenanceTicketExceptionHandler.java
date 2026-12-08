@@ -24,4 +24,19 @@ class MaintenanceTicketExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
+    @ExceptionHandler(MaintenanceTicketNotFoundException.class)
+    ProblemDetail handleTicketNotFound(MaintenanceTicketNotFoundException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(MaintenanceTicketNotAssignedException.class)
+    ProblemDetail handleTicketNotAssigned(MaintenanceTicketNotAssignedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
+    @ExceptionHandler(MaintenanceTicketAlreadyClosedException.class)
+    ProblemDetail handleTicketAlreadyClosed(MaintenanceTicketAlreadyClosedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
 }

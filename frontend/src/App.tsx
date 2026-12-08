@@ -12,6 +12,7 @@ import RidesPage from './pages/RidesPage'
 import OperationsPage from './pages/OperationsPage'
 import MaintenancePage from './pages/MaintenancePage'
 import AvailableVehiclesPage from './pages/AvailableVehiclesPage'
+import TechnicianMaintenancePage from './pages/TechnicianMaintenancePage'
 
 function RequireAuth() {
   const { account, loading } = useAuth()
@@ -45,6 +46,8 @@ function RoleHome() {
 }
 
 function MaintenanceHome() {
+  const { account } = useAuth()
+  if (account?.role === 'TECHNICIAN') return <TechnicianMaintenancePage />
   return <MaintenancePage />
 }
 

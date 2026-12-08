@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -122,6 +123,110 @@ class MaintenanceTicketServiceTest {
         when(users.findByRoleOrderByEmailAsc(Role.TECHNICIAN)).thenReturn(java.util.List.of(technician));
 
         assertThat(service.listTechnicians()).containsExactly(new MaintenanceTechnicianDto(TECHNICIAN));
+    }
+
+    @Test
+    void technicianTicketsAreRequestedInDeadlineOrderUsingNormalizedEmail() {
+        when(tickets.findByTechnicianEmailOrderByDeadlineAtAscIdAsc(TECHNICIAN)).thenReturn(List.of());
+
+        assertThat(service.listTicketsForTechnician("  TECH@EXAMPLE.COM ")).isEmpty();
+
+        verify(tickets).findByTechnicianEmailOrderByDeadlineAtAscIdAsc(TECHNICIAN);
+    }
+
+    @Test
+    void completingOverdueTicketRecordsBreachAndMakesHealthyVehicleAvailable() {
+        MaintenanceTicket ticket = ticket("ES-001", NOW.minusSeconds(5 * 3600L));
+        Vehicle vehicle = vehicle(VehicleStatus.MAINTENANCE);
+        when(tickets.findByIdForUpdate(1L)).thenReturn(Optional.of(ticket));
+        when(vehicles.findByCodeForUpdate("ES-001")).thenReturn(Optional.of(vehicle));
+        when(tickets.existsByVehicleCodeAndStatus("ES-001", MaintenanceTicketStatus.OPEN)).thenReturn(false);
+
+        MaintenanceTicketDto result = service.completeTicket(1L, TECHNICIAN);
+
+        assertThat(result.status()).isEqualTo(MaintenanceTicketStatus.CLOSED);
+        assertThat(result.closedAt()).isEqualTo(NOW);
+        assertThat(result.slaBreached()).isTrue();
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+        assertThat(vehicle.getFault()).isNull();
+        assertThat(vehicle.isLocked()).isTrue();
+        verify(tickets).flush();
+        verify(vehicles).recordStatusChange("ES-001", "MAINTENANCE", "AVAILABLE", "TRANSITION", NOW);
+    }
+
+    @Test
+    void closingAtDeadlineIsNotAnSlaBreach() {
+        MaintenanceTicket ticket = ticket("ES-001", NOW);
+        when(tickets.findByIdForUpdate(1L)).thenReturn(Optional.of(ticket));
+        when(vehicles.findByCodeForUpdate("ES-001")).thenReturn(Optional.of(vehicle(VehicleStatus.RETIRED)));
+
+        assertThat(service.completeTicket(1L, TECHNICIAN).slaBreached()).isFalse();
+    }
+
+    @Test
+    void vehicleRemainsInMaintenanceWhenAnotherOpenTicketExists() {
+        MaintenanceTicket ticket = ticket("ES-001", NOW.plusSeconds(3600));
+        Vehicle vehicle = vehicle(VehicleStatus.MAINTENANCE);
+        when(tickets.findByIdForUpdate(1L)).thenReturn(Optional.of(ticket));
+        when(vehicles.findByCodeForUpdate("ES-001")).thenReturn(Optional.of(vehicle));
+        when(tickets.existsByVehicleCodeAndStatus("ES-001", MaintenanceTicketStatus.OPEN)).thenReturn(true);
+
+        service.completeTicket(1L, TECHNICIAN);
+
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.MAINTENANCE);
+        assertThat(vehicle.getFault()).isEqualTo("brake sensor fault");
+        verify(vehicles, never()).recordStatusChange(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void retiredVehicleIsNotChangedWhenTicketCloses() {
+        MaintenanceTicket ticket = ticket("ES-001", NOW.plusSeconds(3600));
+        Vehicle vehicle = vehicle(VehicleStatus.RETIRED);
+        when(tickets.findByIdForUpdate(1L)).thenReturn(Optional.of(ticket));
+        when(vehicles.findByCodeForUpdate("ES-001")).thenReturn(Optional.of(vehicle));
+
+        service.completeTicket(1L, TECHNICIAN);
+
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.RETIRED);
+        verify(tickets, never()).existsByVehicleCodeAndStatus(any(), any());
+        verify(vehicles, never()).recordStatusChange(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void technicianCannotCloseTicketAssignedToSomeoneElse() {
+        when(tickets.findByIdForUpdate(1L)).thenReturn(Optional.of(ticket("ES-001", NOW.plusSeconds(3600))));
+
+        assertThatThrownBy(() -> service.completeTicket(1L, "someone@example.com"))
+                .isInstanceOf(MaintenanceTicketNotAssignedException.class);
+
+        verify(vehicles, never()).findByCodeForUpdate(any());
+    }
+
+    @Test
+    void unknownTicketCannotBeClosed() {
+        when(tickets.findByIdForUpdate(1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.completeTicket(1L, TECHNICIAN))
+                .isInstanceOf(MaintenanceTicketNotFoundException.class);
+
+        verify(vehicles, never()).findByCodeForUpdate(any());
+    }
+
+    @Test
+    void closedTicketCannotBeCompletedTwice() {
+        MaintenanceTicket ticket = ticket("ES-001", NOW.plusSeconds(3600));
+        ticket.complete(NOW);
+        when(tickets.findByIdForUpdate(1L)).thenReturn(Optional.of(ticket));
+
+        assertThatThrownBy(() -> service.completeTicket(1L, TECHNICIAN))
+                .isInstanceOf(MaintenanceTicketAlreadyClosedException.class);
+
+        verify(vehicles, never()).findByCodeForUpdate(any());
+    }
+
+    private static MaintenanceTicket ticket(String code, Instant deadline) {
+        return new MaintenanceTicket(code, "Brake repair", OPERATOR, TECHNICIAN,
+                MaintenanceSlaSeason.HIGH, 4, deadline.minusSeconds(4 * 3600L), deadline);
     }
 
     private static Vehicle vehicle(VehicleStatus status) {

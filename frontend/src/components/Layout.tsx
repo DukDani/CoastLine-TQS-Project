@@ -77,7 +77,7 @@ export default function Layout() {
                 <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
               </NavLink>
             )}
-            {canOperateFleet(account) && (
+            {(canOperateFleet(account) || isTechnician(account)) && (
               <NavLink to="/maintenance" className={navLinkClass}>
                 <Wrench className="h-4 w-4" aria-hidden="true" />
                 Maintenance tickets
@@ -128,7 +128,7 @@ export default function Layout() {
           {canOperateFleet(account) && (
             <NavLink to="/operations" className="ml-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 lg:hidden">Operations</NavLink>
           )}
-          {canOperateFleet(account) && (
+          {(canOperateFleet(account) || isTechnician(account)) && (
             <NavLink to="/maintenance" className="ml-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 lg:hidden">Maintenance</NavLink>
           )}
           {isAdmin(account) && (

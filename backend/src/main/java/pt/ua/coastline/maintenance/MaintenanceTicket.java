@@ -48,6 +48,12 @@ public class MaintenanceTicket {
     @Column(name = "deadline_at", nullable = false)
     private Instant deadlineAt;
 
+    @Column(name = "closed_at")
+    private Instant closedAt;
+
+    @Column(name = "sla_breached", nullable = false)
+    private boolean slaBreached;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private MaintenanceTicketStatus status;
@@ -70,5 +76,12 @@ public class MaintenanceTicket {
         this.openedAt = openedAt;
         this.deadlineAt = deadlineAt;
         this.status = MaintenanceTicketStatus.OPEN;
+        this.slaBreached = false;
+    }
+
+    public void complete(Instant completedAt) {
+        this.status = MaintenanceTicketStatus.CLOSED;
+        this.closedAt = completedAt;
+        this.slaBreached = completedAt.isAfter(deadlineAt);
     }
 }
