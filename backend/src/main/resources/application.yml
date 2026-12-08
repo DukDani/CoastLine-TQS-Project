@@ -61,6 +61,10 @@ coastline:
   payment:
     # sandbox: in-process test gateway (default; no key needed). stripe: Stripe test mode (needs STRIPE_SECRET_KEY).
     provider: ${PAYMENT_PROVIDER:sandbox}
+    stripe:
+      # Stripe test mode only (sk_test_...); set it in .env or the environment, never commit it.
+      secret-key: ${STRIPE_SECRET_KEY:}
+      base-url: https://api.stripe.com
   security:
     # HS256 key for access tokens, at least 32 bytes. Set JWT_SECRET in production (the VM's .env);
     # left empty, a random key is generated at startup (tokens do not survive a restart).

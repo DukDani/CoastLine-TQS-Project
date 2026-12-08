@@ -22,6 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import pt.ua.coastline.identity.Role;
+import pt.ua.coastline.payment.PaymentUnavailableException;
 import pt.ua.coastline.season.Season;
 
 @WebMvcTest(PassController.class)
@@ -76,6 +77,16 @@ class PassControllerTest {
         mvc.perform(post("/api/passes").with(as(Role.TOURIST)).contentType(MediaType.APPLICATION_JSON).content(BUY_DAY))
                 .andExpect(status().isPaymentRequired())
                 .andExpect(jsonPath("$.detail").value("The payment was declined: Your card was declined."));
+    }
+
+    @Test
+    void anUnreachableProviderIsABadGatewayAndNothingIsCharged() throws Exception {
+        when(service.buy(eq(TOURIST), any())).thenThrow(new PaymentUnavailableException("Stripe could not be reached", null));
+
+        mvc.perform(post("/api/passes").with(as(Role.TOURIST)).contentType(MediaType.APPLICATION_JSON).content(BUY_DAY))
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.detail").value(
+                        "The payment provider is not available right now. Nothing was charged; try again later."));
     }
 
     @Test

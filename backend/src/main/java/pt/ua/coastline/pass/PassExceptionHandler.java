@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import pt.ua.coastline.payment.PaymentUnavailableException;
 
 @RestControllerAdvice(assignableTypes = PassController.class)
 class PassExceptionHandler {
@@ -12,5 +13,12 @@ class PassExceptionHandler {
     @ExceptionHandler(PaymentDeclinedException.class)
     ProblemDetail handleDeclined(PaymentDeclinedException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.PAYMENT_REQUIRED, ex.getMessage());
+    }
+
+    /** 502: the payment provider could not decide, so nothing was charged and nothing was bought. */
+    @ExceptionHandler(PaymentUnavailableException.class)
+    ProblemDetail handleUnavailable(PaymentUnavailableException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
+                "The payment provider is not available right now. Nothing was charged; try again later.");
     }
 }
