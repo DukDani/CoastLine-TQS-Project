@@ -9,6 +9,7 @@ import LoginPage from './pages/LoginPage'
 import SignUpPage from './pages/SignUpPage'
 import RidesPage from './pages/RidesPage'
 import OperationsPage from './pages/OperationsPage'
+import PassesPage from './pages/PassesPage'
 
 function RequireAuth() {
   const { account, loading } = useAuth()
@@ -33,6 +34,8 @@ export default function App() {
           <Route element={<Layout />}>
             {/* the fleet stays public, like GET /api/vehicles: visitors see what is available before signing up */}
             <Route index element={<FleetPage />} />
+            {/* prices are public too (US2.1): compare before signing up; buying needs a tourist login */}
+            <Route path="/passes" element={<PassesPage />} />
             <Route element={<RequireAuth />}>
               <Route path="/rides" element={<RidesPage />} />
               <Route path="/operations" element={<OperationsPage />} />
