@@ -5,6 +5,7 @@ import static pt.ua.coastline.common.OpenApiConfig.TAG_FLEET;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,7 @@ public class VehicleLifecycleController {
 
     private final VehicleLifecycleService service;
 
+    @SecurityRequirement(name = "bearerAuth")
     @PutMapping("/{code}/status")
     @Operation(summary = "Change a vehicle's status",
             description = "OPERATOR or ADMIN. Only the lifecycle transitions of BR13 are allowed: AVAILABLE to "

@@ -5,6 +5,7 @@ import static pt.ua.coastline.common.OpenApiConfig.TAG_KPIS;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,7 @@ public class KpiController {
 
     private final KpiService service;
 
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping
     @Operation(summary = "Business KPIs for a period",
             description = "MUNICIPALITY_MANAGER or ADMIN (US8.1). Utilization, availability against its target, "

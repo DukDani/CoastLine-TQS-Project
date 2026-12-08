@@ -5,6 +5,7 @@ import static pt.ua.coastline.common.OpenApiConfig.TAG_BOOKINGS;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -32,6 +33,7 @@ public class BookingController {
     private final BookingService service;
 
     /** Lists only the authenticated tourist's reservations, newest start time first. */
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping
     @Operation(summary = "List my bookings",
             description = "TOURIST. Only the caller's bookings, newest start first, including expired and unlocked ones.")
@@ -41,6 +43,7 @@ public class BookingController {
     }
 
     /** Book for later. 400 bad period, 404 unknown vehicle, 409 vehicle not available or overlapping booking. */
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Book a vehicle for later",
@@ -55,6 +58,7 @@ public class BookingController {
     }
 
     /** Unlock a booking, which starts the trip. 403 not the booker, 404 unknown, 409 too early, expired or BR9. */
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping("/{id}/unlock")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Unlock my booking",

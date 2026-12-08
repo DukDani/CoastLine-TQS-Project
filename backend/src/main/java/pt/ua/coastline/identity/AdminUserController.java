@@ -5,6 +5,7 @@ import static pt.ua.coastline.common.OpenApiConfig.TAG_ADMIN;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -27,6 +28,7 @@ public class AdminUserController {
 
     private final RoleAssignmentService service;
 
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping
     @Operation(summary = "List accounts", description = "ADMIN only. Every account with its role (US1.2).")
     @ApiResponse(responseCode = "200", description = "All accounts")
@@ -35,6 +37,7 @@ public class AdminUserController {
     }
 
     /** 404 for an unknown email, 400 for the ADMIN role or an invalid body, 409 if the account is an admin. */
+    @SecurityRequirement(name = "bearerAuth")
     @PutMapping("/{email}/role")
     @Operation(summary = "Change an account's role",
             description = "ADMIN only (US1.2). The ADMIN role cannot be given, and an admin's role cannot be changed.")

@@ -52,6 +52,32 @@ class OpenApiDocumentIT {
         });
     }
 
+    @Test
+    void protectedOperationsAskForTheBearerTokenAndPublicOnesDoNot() {
+        assertThat(map(map(map(document, "components"), "securitySchemes"), "bearerAuth"))
+                .containsEntry("type", "http")
+                .containsEntry("scheme", "bearer")
+                .containsEntry("bearerFormat", "JWT");
+
+        List<String> protectedOperations = List.of(
+                "get /api/bookings", "post /api/bookings", "post /api/bookings/{id}/unlock",
+                "get /api/trips", "post /api/trips", "post /api/trips/{id}/end",
+                "post /api/hubs", "post /api/vehicles", "put /api/vehicles/{code}/status",
+                "get /api/kpis", "get /api/admin/users", "put /api/admin/users/{email}/role");
+        assertThat(protectedOperations).allSatisfy(operation ->
+                assertThat(operation(operation).get("security")).as(operation)
+                        .isEqualTo(List.of(Map.of("bearerAuth", List.of()))));
+
+        assertThat(List.of("post /api/auth/signup", "post /api/auth/login")).allSatisfy(operation ->
+                assertThat(operation(operation)).as(operation).doesNotContainKey("security"));
+    }
+
+    /** {@code "post /api/trips"} to the operation object of that method and path. */
+    private Map<String, Object> operation(String methodAndPath) {
+        String[] parts = methodAndPath.split(" ", 2);
+        return map(map(map(document, "paths"), parts[1]), parts[0]);
+    }
+
     private List<Map<String, Object>> apiOperations() {
         List<Map<String, Object>> operations = new ArrayList<>();
         map(document, "paths").forEach((path, item) -> {

@@ -5,6 +5,7 @@ import static pt.ua.coastline.common.OpenApiConfig.TAG_TRIPS;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -31,6 +32,7 @@ public class TripController {
     private final TripService service;
 
     /** Lists the authenticated tourist's trip history, newest first. */
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping
     @Operation(summary = "List my trips", description = "TOURIST. Only the caller's trips, newest first.")
     @ApiResponse(responseCode = "200", description = "The caller's trips")
@@ -39,6 +41,7 @@ public class TripController {
     }
 
     /** Tourist action (the token's subject is the tourist). 404 unknown vehicle, 409 not available or BR9. */
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Unlock a vehicle now",
@@ -53,6 +56,7 @@ public class TripController {
     }
 
     /** Ends an active trip owned by the caller and locks the vehicle. */
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping("/{id}/end")
     @Operation(summary = "End my trip at a hub",
             description = "TOURIST (US3.3). Ends the caller's active trip and locks the vehicle. The vehicle must be "

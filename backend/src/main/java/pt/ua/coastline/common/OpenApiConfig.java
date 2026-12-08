@@ -1,7 +1,9 @@
 package pt.ua.coastline.common;
 
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.tags.Tag;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
@@ -35,6 +37,12 @@ public class OpenApiConfig {
 
                                 **Errors** are RFC 9457 problem details (`application/problem+json`) with a `detail` \
                                 that explains the refusal."""))
+                .components(new Components()
+                        .addSecuritySchemes("bearerAuth",
+                                new SecurityScheme()
+                                        .type(SecurityScheme.Type.HTTP)
+                                        .scheme("bearer")
+                                        .bearerFormat("JWT")))
                 .tags(List.of(
                         new Tag().name(TAG_AUTH).description("Sign up, log in and read the logged-in account"),
                         new Tag().name(TAG_VEHICLES).description("Fleet and availability, as tourists and staff see it"),

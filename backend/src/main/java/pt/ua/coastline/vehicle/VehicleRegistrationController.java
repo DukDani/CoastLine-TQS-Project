@@ -4,6 +4,7 @@ import static pt.ua.coastline.common.OpenApiConfig.TAG_FLEET;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ public class VehicleRegistrationController {
     private final VehicleRegistrationService service;
 
     /** Registers a vehicle as AVAILABLE. 201 on success, 409 if the code exists, 400 if the hub is unknown or the body invalid. */
+    @SecurityRequirement(name = "bearerAuth")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Register a vehicle",
