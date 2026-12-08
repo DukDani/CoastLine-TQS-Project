@@ -46,9 +46,11 @@ public class TripController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Unlock a vehicle now",
             description = "TOURIST. Starts a trip right away. The vehicle must be AVAILABLE, with enough battery "
-                    + "(BR2) and no fault; a tourist has at most one active trip (BR9).")
+                    + "(BR2) and no fault; a tourist has at most one active trip (BR9). It uses a valid pass or an unused "
+                    + "single trip (US2.1, BR6).")
     @ApiResponse(responseCode = "201", description = "Trip started; the vehicle is IN_USE")
     @ApiResponse(responseCode = "400", description = "Vehicle code missing")
+    @ApiResponse(responseCode = "402", description = "No valid pass or single trip: buy one first (US2.1)")
     @ApiResponse(responseCode = "404", description = "No vehicle has this code")
     @ApiResponse(responseCode = "409", description = "The vehicle is not available, or the caller already has an active trip (BR9)")
     public TripDto unlockNow(@AuthenticationPrincipal Jwt token, @Valid @RequestBody TripRequest request) {

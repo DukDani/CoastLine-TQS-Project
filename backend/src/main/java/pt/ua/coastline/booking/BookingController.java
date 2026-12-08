@@ -63,8 +63,10 @@ public class BookingController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Unlock my booking",
             description = "TOURIST (US3.2). Starts the trip with the booked vehicle, from the booking's start until "
-                    + "it expires (BR11). A tourist has at most one active trip (BR9).")
+                    + "it expires (BR11). A tourist has at most one active trip (BR9). It uses a valid pass or an unused "
+                    + "single trip (US2.1, BR6).")
     @ApiResponse(responseCode = "201", description = "Trip started")
+    @ApiResponse(responseCode = "402", description = "No valid pass or single trip: buy one first (US2.1)")
     @ApiResponse(responseCode = "403", description = "The booking belongs to another tourist, or the caller is not a TOURIST")
     @ApiResponse(responseCode = "404", description = "No booking has this id")
     @ApiResponse(responseCode = "409", description = "Too early, expired or already used (BR11), the vehicle is not "

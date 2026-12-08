@@ -4,6 +4,7 @@ import static pt.ua.coastline.common.OpenApiConfig.TAG_VEHICLES;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ public class FleetStatusController {
     private final FleetStatusService service;
 
     /** Number of vehicles in each state, per hub. */
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping("/status")
     @Operation(summary = "Fleet status per hub", description = "Private - OPERATOR or ADMIN. How many vehicles each hub has in each status.")
     @ApiResponse(responseCode = "200", description = "One entry per hub")

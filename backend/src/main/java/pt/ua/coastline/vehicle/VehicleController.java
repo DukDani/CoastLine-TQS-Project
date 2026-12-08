@@ -4,6 +4,7 @@ import static pt.ua.coastline.common.OpenApiConfig.TAG_VEHICLES;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +20,7 @@ public class VehicleController {
 
     private final VehicleService service;
 
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping
     @Operation(summary = "List the whole fleet",
             description = "Private - OPERATOR, ADMIN or TECHNICIAN. Every vehicle with its status, battery, hub, last telemetry and any fault.")
