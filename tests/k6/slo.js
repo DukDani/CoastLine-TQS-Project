@@ -4,16 +4,17 @@ import { check, sleep } from 'k6'
 import { Rate, Trend } from 'k6/metrics'
 
 const BASE_URL = (__ENV.K6_BASE_URL || '').replace(/\/$/, '')
+const ADMIN_EMAIL = __ENV.K6_ADMIN_EMAIL || ''
+const ADMIN_PASSWORD = __ENV.K6_ADMIN_PASSWORD || ''
 const LOAD_EMAIL_PREFIX = __ENV.K6_LOAD_EMAIL_PREFIX || ''
 const LOAD_PASSWORD = __ENV.K6_LOAD_PASSWORD || ''
-const METRICS_EMAIL = __ENV.K6_METRICS_EMAIL || ''
-const METRICS_PASSWORD = __ENV.K6_METRICS_PASSWORD || ''
 const USERS = 50
 const OBSERVATION_SECONDS = 35
 const BOOKING_P95_LIMIT_MS = 500
 const BOOKING_5XX_LIMIT = 0.01
 const TELEMETRY_P95_LIMIT_SECONDS = 5
 const MIN_TELEMETRY_READINGS_PER_SECOND = 9.5
+const HUB_CODES = ['HUB-CENTRO', 'HUB-PRAIA', 'HUB-ESTACAO', 'HUB-PORTO']
 
 const booking5xxRate = new Rate('booking_5xx_rate')
 const bookingFlowSuccessRate = new Rate('booking_flow_success_rate')
@@ -78,15 +79,42 @@ function nextHighSeasonStart() {
 }
 
 export function setup() {
-  if (!BASE_URL || !LOAD_EMAIL_PREFIX || !LOAD_PASSWORD || !METRICS_EMAIL || !METRICS_PASSWORD) {
-    throw new Error('Set K6_BASE_URL and the K6_LOAD_* / K6_METRICS_* credentials before running the SLO test')
+  if (!BASE_URL || !ADMIN_EMAIL || !ADMIN_PASSWORD || !LOAD_EMAIL_PREFIX || !LOAD_PASSWORD) {
+    throw new Error('Set K6_BASE_URL, K6_ADMIN_* and K6_LOAD_* before running the SLO test')
   }
 
-  const loadTokens = Array.from({ length: USERS }, (_, index) => {
+  const adminToken = login(ADMIN_EMAIL, ADMIN_PASSWORD, 'test admin')
+  const adminHeaders = {
+    Authorization: `Bearer ${adminToken}`,
+    'Content-Type': 'application/json',
+  }
+  const loadTokens = []
+
+  for (let index = 0; index < USERS; index += 1) {
     const email = `${LOAD_EMAIL_PREFIX}${String(index + 1).padStart(3, '0')}@example.test`
-    return login(email, LOAD_PASSWORD, `tourist ${index + 1}`)
-  })
-  const metricsToken = login(METRICS_EMAIL, METRICS_PASSWORD, 'municipality manager/admin')
+    const signupResponse = http.post(
+      `${BASE_URL}/api/auth/signup`,
+      JSON.stringify({ email, password: LOAD_PASSWORD, birthDate: '1990-01-01' }),
+      { headers: { 'Content-Type': 'application/json' }, tags: { name: 'POST /api/auth/signup (load fixture)' } },
+    )
+    if (signupResponse.status !== 201) {
+      throw new Error(`Tourist fixture ${index + 1} signup failed with HTTP ${signupResponse.status}`)
+    }
+    loadTokens.push(login(email, LOAD_PASSWORD, `tourist ${index + 1}`))
+  }
+
+  for (let index = 0; index < USERS; index += 1) {
+    const code = `CL22NEXT-${String(index + 1).padStart(3, '0')}`
+    const vehicleResponse = http.post(
+      `${BASE_URL}/api/vehicles`,
+      JSON.stringify({ code, type: 'E_BIKE', hubCode: HUB_CODES[index % HUB_CODES.length] }),
+      { headers: adminHeaders, tags: { name: 'POST /api/vehicles (load fixture)' } },
+    )
+    if (vehicleResponse.status !== 201) {
+      throw new Error(`Vehicle fixture ${code} registration failed with HTTP ${vehicleResponse.status}`)
+    }
+  }
+
   const availableResponse = http.get(`${BASE_URL}/api/vehicles/available`, {
     tags: { name: 'GET /api/vehicles/available (SLO preflight)' },
   })
@@ -103,9 +131,9 @@ export function setup() {
 
   return {
     loadTokens,
-    metricsToken,
+    metricsToken: adminToken,
     vehicleCodes: loadVehicles.slice(0, USERS).map((vehicle) => vehicle.code),
-    initialTelemetryCount: metrics(metricsToken).telemetrySampleCount,
+    initialTelemetryCount: metrics(adminToken).telemetrySampleCount,
   }
 }
 
