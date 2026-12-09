@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pt.ua.coastline.hub.HubFullException;
 import pt.ua.coastline.hub.HubSuggestion;
 import pt.ua.coastline.hub.OutsideHubException;
+import pt.ua.coastline.hub.ZoneFullException;
 import pt.ua.coastline.pass.NoValidPassException;
 import pt.ua.coastline.trip.ActiveTripException;
 import pt.ua.coastline.trip.TripController;
@@ -39,6 +40,10 @@ class RideExceptionHandler {
         HubSuggestion suggestion = ex.getSuggestion();
         if (suggestion != null) {
             problem.setProperty("suggestedHub", suggestion);
+        }
+        if (ex instanceof ZoneFullException zoneFull) {
+            // the hub has space but its zone is at today's cap (BR3, US4.1): the page says so instead of "hub full"
+            problem.setProperty("fullZone", zoneFull.getZoneName());
         }
         return problem;
     }

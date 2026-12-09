@@ -39,15 +39,19 @@ function unlockMessage(error: unknown): ReactNode {
 interface EndTripProblem {
   detail?: string
   suggestedHub?: { code: string, name: string, distanceMeters: number }
+  fullZone?: string
 }
 
-/** A refused trip end (BR3, BR4) explains why and, when the hub is full, names the nearest hub with space. */
+/** A refused trip end (BR3, BR4) explains why and, when the hub or its zone is full, names the nearest hub with space. */
 function endTripMessage(error: unknown): string {
   if (isAxiosError(error) && error.response?.status === 409) {
     const problem = error.response.data as EndTripProblem | undefined
     if (problem?.suggestedHub) {
       const { name, distanceMeters } = problem.suggestedHub
-      return `O hub está cheio. Hub mais próximo com espaço: ${name} (${distanceMeters} m).`
+      const reason = problem.fullZone
+        ? `A zona ${problem.fullZone} atingiu o limite de veículos desta época.`
+        : 'O hub está cheio.'
+      return `${reason} Hub mais próximo com espaço: ${name} (${distanceMeters} m).`
     }
     if (problem?.detail) return problem.detail
   }

@@ -18,7 +18,16 @@ public class ZoneCaps {
     /** The zone's cap in the season of the date. Every zone has a cap for every season; a gap is a setup error. */
     @Transactional(readOnly = true)
     public ZoneCapOnDate capOn(String zoneCode, LocalDate date) {
-        Season season = calendar.seasonOn(date);
+        return capIn(zoneCode, calendar.seasonOn(date));
+    }
+
+    /** The zone's cap in today's season, where "today" is the date in the town. */
+    @Transactional(readOnly = true)
+    public ZoneCapOnDate capToday(String zoneCode) {
+        return capIn(zoneCode, calendar.currentSeason());
+    }
+
+    private ZoneCapOnDate capIn(String zoneCode, Season season) {
         int maxVehicles = caps.findByKeyZoneCodeAndKeySeason(zoneCode, season)
                 .map(ZoneCap::getMaxVehicles)
                 .orElseThrow(() -> new IllegalStateException("Zone " + zoneCode + " has no " + season + " cap"));

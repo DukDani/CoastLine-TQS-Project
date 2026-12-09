@@ -24,7 +24,9 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import pt.ua.coastline.hub.HubFullException;
 import pt.ua.coastline.hub.HubSuggestion;
 import pt.ua.coastline.hub.OutsideHubException;
+import pt.ua.coastline.hub.ZoneFullException;
 import pt.ua.coastline.identity.Role;
+import pt.ua.coastline.season.Season;
 import pt.ua.coastline.vehicle.VehicleNotFoundException;
 
 @WebMvcTest(TripController.class)
@@ -160,7 +162,8 @@ class TripControllerTest {
         mvc.perform(post("/api/trips/5/end").with(tourist()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.suggestedHub.code").value("HUB-PRAIA"))
-                .andExpect(jsonPath("$.suggestedHub.distanceMeters").value(500));
+                .andExpect(jsonPath("$.suggestedHub.distanceMeters").value(500))
+                .andExpect(jsonPath("$.fullZone").doesNotExist());
     }
 
     @Test
@@ -170,6 +173,18 @@ class TripControllerTest {
         mvc.perform(post("/api/trips/5/end").with(tourist()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.suggestedHub").doesNotExist());
+    }
+
+    @Test
+    void endingInAZoneAtItsSeasonCapIsAConflictThatNamesTheZoneBR3() throws Exception {
+        when(service.finish("ana.viagem@example.com", 5L)).thenThrow(new ZoneFullException(
+                "HUB-PRAIA", "Beach", Season.HIGH, 60, new HubSuggestion("HUB-CENTRO", "Centro", 800)));
+
+        mvc.perform(post("/api/trips/5/end").with(tourist()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.fullZone").value("Beach"))
+                .andExpect(jsonPath("$.suggestedHub.code").value("HUB-CENTRO"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("HIGH season cap of 60")));
     }
 
     @Test

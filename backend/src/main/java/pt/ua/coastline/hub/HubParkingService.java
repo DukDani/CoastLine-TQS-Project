@@ -9,11 +9,14 @@ import pt.ua.coastline.common.GeoDistance;
 import pt.ua.coastline.vehicle.Vehicle;
 import pt.ua.coastline.vehicle.VehicleRepository;
 import pt.ua.coastline.vehicle.VehicleStatus;
+import pt.ua.coastline.zone.Zone;
+import pt.ua.coastline.zone.ZoneCaps;
+import pt.ua.coastline.zone.ZoneRepository;
 
 /**
  * US3.3: where a trip may end. BR4: the vehicle's last known position must be within 30 m of a hub. BR3: that hub
- * must have space. A hub's occupancy is the vehicles assigned to it that are not on a trip; its capacity is the hub's
- * configured one (season-based caps and zones arrive with US4.1).
+ * must have space, and if it is in a zone (US4.1) the zone must be under its cap for today's season (BR8). A hub's
+ * occupancy is the vehicles assigned to it that are not on a trip; a zone's is the same over all its hubs.
  */
 @Service
 @RequiredArgsConstructor
@@ -24,11 +27,13 @@ public class HubParkingService {
 
     private final HubRepository hubs;
     private final VehicleRepository vehicles;
+    private final ZoneRepository zones;
+    private final ZoneCaps zoneCaps;
 
     /**
      * Checks BR4 and BR3 for a vehicle that is about to end its trip and, if it may, assigns it to the hub it is at.
-     * The hub's row is locked first, so two vehicles ending at the last free space take turns and the second one is
-     * refused.
+     * The hub's row is locked first, then its zone's, so two vehicles ending at the last free space of a hub or of a
+     * zone take turns and the second one is refused. Every caller locks in that order, so they cannot deadlock.
      */
     @Transactional
     public void park(Vehicle vehicle) {
@@ -46,14 +51,35 @@ public class HubParkingService {
         }
         Hub hub = hubs.findByCodeForUpdate(nearest.getCode())
                 .orElseThrow(() -> new OutsideHubException(vehicle.getCode(), false));
-        if (hasNoSpace(hub)) {
+        if (hubIsFull(hub)) {
             throw new HubFullException(hub.getCode(), suggestionFor(all, hub, latitude, longitude));
+        }
+        if (hub.getZoneCode() != null) {
+            Zone zone = zones.findByCodeForUpdate(hub.getZoneCode())
+                    .orElseThrow(() -> new IllegalStateException("Hub " + hub.getCode() + " is in an unknown zone"));
+            ZoneCaps.ZoneCapOnDate cap = zoneCaps.capToday(zone.getCode());
+            if (parkedIn(zone.getCode()) >= cap.maxVehicles()) {
+                throw new ZoneFullException(hub.getCode(), zone.getName(), cap.season(), cap.maxVehicles(),
+                        suggestionFor(all, hub, latitude, longitude));
+            }
         }
         vehicle.setHubCode(hub.getCode());
     }
 
     private boolean hasNoSpace(Hub hub) {
+        return hubIsFull(hub) || (hub.getZoneCode() != null && zoneIsFull(hub.getZoneCode()));
+    }
+
+    private boolean hubIsFull(Hub hub) {
         return vehicles.countByHubCodeAndStatusNot(hub.getCode(), VehicleStatus.IN_USE) >= hub.getCapacity();
+    }
+
+    private boolean zoneIsFull(String zoneCode) {
+        return parkedIn(zoneCode) >= zoneCaps.capToday(zoneCode).maxVehicles();
+    }
+
+    private long parkedIn(String zoneCode) {
+        return vehicles.countInZoneWithStatusNot(zoneCode, VehicleStatus.IN_USE);
     }
 
     private HubSuggestion suggestionFor(List<Hub> all, Hub full, double latitude, double longitude) {
