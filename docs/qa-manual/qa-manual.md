@@ -94,7 +94,7 @@ CL-14.
 | BR5 | Maximum duration, overtime | US2.2, US4.2 | Unit | Planned (I3) |
 | BR6 | Pass validity | US2.1 | Unit, Gherkin | Unit covers the start at the first unlock and 23:59:59 on the last day (Lisbon time), and the single trip used once; Gherkin (`buy_pass.feature`) covers buying and unlocking with and without a pass |
 | BR7 | Deposit hold | US2.2 | Integration (payment sandbox) | Planned (I3) |
-| BR8 | One season per date | US2.1, US4.1 | Unit, integration, Gherkin | Unit covers the precedence EVENT > HIGH > MID > LOW and the LOW default; integration checks the seeded calendar; Gherkin covers the price of each product per season. US4.1 caps planned (I3) |
+| BR8 | One season per date | US2.1, US4.1 | Unit, integration, Gherkin | Periods cannot overlap: the database refuses it (integration) and the calendar fails rather than pick one (unit); a date outside every period is LOW; integration checks the seeded calendar and its inclusive boundaries; Gherkin covers the price of each product per season. US4.1 caps in progress |
 | BR9 | One active trip per tourist | US3.2 | Unit | Planned (I2) |
 | BR10 | No overlapping bookings | US3.2 | Unit, concurrency | Planned (I2) |
 | BR11 | Unstarted bookings expire | US3.2 | Unit | Planned (I2) |
