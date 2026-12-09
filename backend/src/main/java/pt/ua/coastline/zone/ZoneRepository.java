@@ -18,4 +18,10 @@ public interface ZoneRepository extends JpaRepository<Zone, Long> {
     Optional<Zone> findByCodeForUpdate(@Param("code") String code);
 
     List<Zone> findAllByOrderByCodeAsc();
+
+    boolean existsByCode(String code);
+
+    /** Codes of the hubs in the zone. Hub is named only in the query, so this package does not depend on hub's. */
+    @Query("select h.code from Hub h where h.zoneCode = :code order by h.code")
+    List<String> findHubCodes(@Param("code") String code);
 }

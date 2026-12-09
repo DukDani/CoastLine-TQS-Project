@@ -33,6 +33,11 @@ public class ZoneCap {
         this.maxVehicles = maxVehicles;
     }
 
+    /** US4.1: the manager sets a new cap. Vehicles already parked over it stay; new arrivals are refused (BR3). */
+    void change(int maxVehicles) {
+        this.maxVehicles = maxVehicles;
+    }
+
     public String getZoneCode() {
         return key.zoneCode;
     }

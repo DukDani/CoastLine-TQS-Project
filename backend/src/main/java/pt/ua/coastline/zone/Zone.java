@@ -31,4 +31,8 @@ public class Zone {
         this.code = code;
         this.name = name;
     }
+
+    void rename(String name) {
+        this.name = name;
+    }
 }

@@ -35,7 +35,7 @@ class HubControllerTest {
     @Test
     void registersAHub() throws Exception {
         when(service.register(any(HubRequest.class)))
-                .thenReturn(new HubDto("HUB-NOVO", "Hub Novo", 40.64, -8.65, 20));
+                .thenReturn(new HubDto("HUB-NOVO", "Hub Novo", 40.64, -8.65, 20, null));
 
         mvc.perform(post("/api/hubs").with(tokenFor(Role.OPERATOR)).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isCreated())
@@ -93,7 +93,7 @@ class HubControllerTest {
     @Test
     void anAdminMayRegister() throws Exception {
         when(service.register(any(HubRequest.class))).thenReturn(
-                new HubDto("HUB-NOVO", "Hub Novo", 40.64, -8.65, 20));
+                new HubDto("HUB-NOVO", "Hub Novo", 40.64, -8.65, 20, null));
 
         mvc.perform(post("/api/hubs").with(tokenFor(Role.ADMIN)).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isCreated());

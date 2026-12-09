@@ -34,7 +34,7 @@ class HubServiceTest {
 
         HubDto result = service.register(new HubRequest("HUB-NOVO", "Hub Novo", 40.64, -8.65, 20));
 
-        assertThat(result).isEqualTo(new HubDto("HUB-NOVO", "Hub Novo", 40.64, -8.65, 20));
+        assertThat(result).isEqualTo(new HubDto("HUB-NOVO", "Hub Novo", 40.64, -8.65, 20, null));
     }
 
     @Test

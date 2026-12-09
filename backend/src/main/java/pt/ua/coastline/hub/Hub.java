@@ -51,4 +51,9 @@ public class Hub {
         this(code, name, latitude, longitude, capacity);
         this.zoneCode = zoneCode;
     }
+
+    /** US4.1: the zone whose cap applies to this hub from now on, or null for none (BR3). */
+    void moveToZone(String zoneCode) {
+        this.zoneCode = zoneCode;
+    }
 }
