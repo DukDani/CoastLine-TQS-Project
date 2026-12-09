@@ -58,6 +58,14 @@ coastline:
     telemetry-lag-p95-target-seconds: 5
   kpis:
     availability-target-percent: 97
+  # BR5: maximum trip duration and overtime (US4.2 will let the municipality change the maximum)
+  trips:
+    max-duration-minutes: 120
+    overtime-grace-minutes: 5
+    overtime-cents-per-minute: 20
+  # BR7: deposit held while a pass runs
+  passes:
+    deposit-hold-cents: 2000
   payment:
     # sandbox: in-process test gateway (default; no key needed). stripe: Stripe test mode (needs STRIPE_SECRET_KEY).
     provider: ${PAYMENT_PROVIDER:sandbox}

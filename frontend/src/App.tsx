@@ -11,6 +11,7 @@ import SignUpPage from './pages/SignUpPage'
 import RidesPage from './pages/RidesPage'
 import OperationsPage from './pages/OperationsPage'
 import PassesPage from './pages/PassesPage'
+import DashboardPage from './pages/DashboardPage'
 import MaintenancePage from './pages/MaintenancePage'
 import AvailableVehiclesPage from './pages/AvailableVehiclesPage'
 import TechnicianMaintenancePage from './pages/TechnicianMaintenancePage'
@@ -67,6 +68,9 @@ export default function App() {
             <Route element={<RequireAuth />}>
               <Route element={<RequireRole path="/rides" />}>
               <Route path="/rides" element={<RidesPage />} />
+              </Route>
+              <Route element={<RequireRole path="/dashboard" />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
               </Route>
               <Route element={<RequireRole path="/operations" />}>
               <Route path="/operations" element={<OperationsPage />} />

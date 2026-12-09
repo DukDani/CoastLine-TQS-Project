@@ -35,6 +35,7 @@ export function homeForRole(account: Account | null): string {
 export function canAccessPath(account: Account | null, path: string): boolean {
   if (path === '/' || path === '/login' || path === '/signup') return true
   if (path.startsWith('/rides')) return account?.role === 'TOURIST'
+  if (path.startsWith('/dashboard')) return account?.role === 'TOURIST'
   if (path.startsWith('/operations')) return canOperateFleet(account)
   if (path.startsWith('/maintenance')) return canOperateFleet(account) || isTechnician(account)
   if (path.startsWith('/accounts')) return isAdmin(account)
