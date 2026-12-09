@@ -25,6 +25,11 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     /** Vehicles assigned to a hub that are not out on a trip: what the hub holds (BR3). */
     long countByHubCodeAndStatusNot(String hubCode, VehicleStatus status);
 
+    /** Vehicles parked at any hub of the zone, those on a trip excluded (BR3 zone caps, US4.1). */
+    @Query("select count(v) from Vehicle v where v.status <> :status"
+            + " and v.hubCode in (select h.code from Hub h where h.zoneCode = :zoneCode)")
+    long countInZoneWithStatusNot(@Param("zoneCode") String zoneCode, @Param("status") VehicleStatus status);
+
     List<Vehicle> findByStatusAndBatteryLevelGreaterThanEqualOrderByCodeAsc(VehicleStatus status, int minBattery);
 
     @Modifying

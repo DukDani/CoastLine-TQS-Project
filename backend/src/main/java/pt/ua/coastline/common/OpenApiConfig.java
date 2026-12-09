@@ -22,6 +22,7 @@ public class OpenApiConfig {
     public static final String TAG_KPIS = "KPIs";
     public static final String TAG_PASSES = "Passes";
     public static final String TAG_MAINTENANCE = "Maintenance";
+    public static final String TAG_SEASONAL_RULES = "Seasonal rules";
 
     @Bean
     OpenAPI coastlineOpenApi() {
@@ -53,6 +54,7 @@ public class OpenApiConfig {
                         new Tag().name(TAG_PASSES).description("Seasonal prices, and the passes a tourist needs to unlock"),
                         new Tag().name(TAG_FLEET).description("Operator actions: register hubs and vehicles, change status"),
                         new Tag().name(TAG_MAINTENANCE).description("Repair tickets: operators open them, technicians close them"),
+                        new Tag().name(TAG_SEASONAL_RULES).description("Municipality rules that follow the season calendar"),
                         new Tag().name(TAG_KPIS).description("Business KPIs for municipality managers"),
                         new Tag().name(TAG_ADMIN).description("Accounts and roles, for administrators")));
     }

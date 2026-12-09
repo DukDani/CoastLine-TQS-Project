@@ -14,6 +14,7 @@ import PassesPage from './pages/PassesPage'
 import MaintenancePage from './pages/MaintenancePage'
 import AvailableVehiclesPage from './pages/AvailableVehiclesPage'
 import TechnicianMaintenancePage from './pages/TechnicianMaintenancePage'
+import SeasonalRulesPage from './pages/SeasonalRulesPage'
 
 function RequireAuth() {
   const { account, loading } = useAuth()
@@ -78,6 +79,9 @@ export default function App() {
               </Route>
               <Route element={<RequireRole path="/kpis" />}>
               <Route path="/kpis" element={<KpisPage />} />
+              </Route>
+              <Route element={<RequireRole path="/rules" />}>
+              <Route path="/rules" element={<SeasonalRulesPage />} />
               </Route>
             </Route>
           </Route>

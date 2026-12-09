@@ -8,7 +8,8 @@ Feature: End a trip at a hub
   # is at its capacity, and the nearest hub with space is suggested.
   # Test hubs sit far from the town's real ones: E1 holds 2 vehicles, E2 (110 m north of E1) and E3 (1100 m north)
   # hold 5. The vehicle's position is the last telemetry position, so the tourist sends nothing.
-  # Out of scope here: the season calendar and zone caps (US4.1, CL-47): the cap used is the hub's capacity.
+  # These hubs are in no zone, so only their own capacity counts; zone caps per season are in
+  # season_calendar_and_zone_caps.feature (US4.1, CL-47).
   # Charging when the trip ends is US2.2.
 
   Background:

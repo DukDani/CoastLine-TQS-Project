@@ -62,11 +62,14 @@ class OpenApiDocumentIT {
         List<String> protectedOperations = List.of(
                 "get /api/bookings", "post /api/bookings", "post /api/bookings/{id}/unlock",
                 "get /api/trips", "post /api/trips", "post /api/trips/{id}/end",
-                "post /api/hubs", "post /api/vehicles", "put /api/vehicles/{code}/status",
+                "get /api/hubs", "post /api/hubs", "post /api/vehicles", "put /api/vehicles/{code}/status",
                 "get /api/kpis", "get /api/admin/users", "put /api/admin/users/{email}/role",
                 "get /api/vehicles", "get /api/fleet/status", "get /api/passes", "post /api/passes",
                 "get /api/maintenance/technicians", "get /api/maintenance/tickets", "post /api/maintenance/tickets",
-                "patch /api/maintenance/tickets/{id}/complete");
+                "patch /api/maintenance/tickets/{id}/complete",
+                "get /api/seasons/periods", "post /api/seasons/periods", "put /api/seasons/periods/{id}",
+                "delete /api/seasons/periods/{id}", "get /api/zones", "post /api/zones", "put /api/zones/{code}",
+                "put /api/zones/{zoneCode}/hubs/{hubCode}", "delete /api/zones/{zoneCode}/hubs/{hubCode}");
         assertThat(protectedOperations).allSatisfy(operation ->
                 assertThat(operation(operation).get("security")).as(operation)
                         .isEqualTo(List.of(Map.of("bearerAuth", List.of()))));

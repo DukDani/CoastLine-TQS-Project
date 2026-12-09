@@ -43,4 +43,12 @@ public class SeasonPeriod {
         this.endsOn = endsOn;
         this.name = name;
     }
+
+    /** US4.1: the manager changes the period; the caller has checked that it overlaps no other (BR8). */
+    void change(Season season, LocalDate startsOn, LocalDate endsOn, String name) {
+        this.season = season;
+        this.startsOn = startsOn;
+        this.endsOn = endsOn;
+        this.name = name;
+    }
 }

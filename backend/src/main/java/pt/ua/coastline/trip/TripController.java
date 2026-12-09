@@ -62,13 +62,15 @@ public class TripController {
     @PostMapping("/{id}/end")
     @Operation(summary = "End my trip at a hub",
             description = "TOURIST (US3.3). Ends the caller's active trip and locks the vehicle. The vehicle must be "
-                    + "within 30 m of a hub (BR4) that has a free space (BR3). When the hub is full the answer is "
-                    + "409 with `suggestedHub`, the nearest hub with space; the trip stays active.")
+                    + "within 30 m of a hub (BR4) that has a free space (BR3) and, if the hub is in a zone, the zone "
+                    + "must be under its cap for today's season (BR3, US4.1). When the hub or its zone is full the "
+                    + "answer is 409 with `suggestedHub`, the nearest hub with space (and `fullZone` when it is the "
+                    + "zone); the trip stays active.")
     @ApiResponse(responseCode = "200", description = "Trip ended; the vehicle is parked at the hub")
     @ApiResponse(responseCode = "403", description = "The trip belongs to another tourist, or the caller is not a TOURIST")
     @ApiResponse(responseCode = "404", description = "No trip has this id")
-    @ApiResponse(responseCode = "409", description = "Already ended, more than 30 m from every hub (BR4), or the hub is "
-            + "full (BR3, with `suggestedHub`)")
+    @ApiResponse(responseCode = "409", description = "Already ended, more than 30 m from every hub (BR4), or the hub or "
+            + "its zone is full (BR3, with `suggestedHub`, and `fullZone` for a zone)")
     public TripDto finish(@AuthenticationPrincipal Jwt token,
             @Parameter(description = "Id of the trip", example = "42") @PathVariable("id") Long id) {
         return service.finish(token.getSubject(), id);
