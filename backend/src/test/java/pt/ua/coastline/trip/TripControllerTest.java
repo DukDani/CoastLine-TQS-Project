@@ -65,7 +65,7 @@ class TripControllerTest {
     }
 
     @Test
-    void anUnknownTripIsNotFound() throws Exception {
+    void readingAnUnknownTripIsNotFound() throws Exception {
         when(service.get("ana.viagem@example.com", 5L)).thenThrow(new TripNotFoundException(5L));
 
         mvc.perform(get("/api/trips/5").with(tourist())).andExpect(status().isNotFound());
