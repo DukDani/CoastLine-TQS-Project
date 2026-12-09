@@ -61,7 +61,7 @@ class OpenApiDocumentIT {
 
         List<String> protectedOperations = List.of(
                 "get /api/bookings", "post /api/bookings", "post /api/bookings/{id}/unlock",
-                "get /api/trips", "post /api/trips", "post /api/trips/{id}/end",
+                "get /api/trips", "post /api/trips", "post /api/trips/{id}/end", "get /api/trips/{id}", "get /api/dashboard",
                 "get /api/hubs", "post /api/hubs", "post /api/vehicles", "put /api/vehicles/{code}/status",
                 "get /api/kpis", "get /api/admin/users", "put /api/admin/users/{email}/role",
                 "get /api/vehicles", "get /api/fleet/status", "get /api/passes", "post /api/passes",

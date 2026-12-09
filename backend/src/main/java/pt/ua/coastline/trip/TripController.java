@@ -41,8 +41,15 @@ public class TripController {
     }
 
     /** One of the caller's trips: 404 when unknown, 403 when it belongs to another tourist. */
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping("/{id}")
-    public TripDto get(@AuthenticationPrincipal Jwt token, @PathVariable("id") Long id) {
+    @Operation(summary = "Read one of my trips",
+            description = "TOURIST (US3.4). Only the caller's own trips; another tourist's trip is refused.")
+    @ApiResponse(responseCode = "200", description = "The trip")
+    @ApiResponse(responseCode = "403", description = "The trip belongs to another tourist, or the caller is not a TOURIST")
+    @ApiResponse(responseCode = "404", description = "No trip has this id")
+    public TripDto get(@AuthenticationPrincipal Jwt token,
+            @Parameter(description = "Id of the trip", example = "42") @PathVariable("id") Long id) {
         return service.get(token.getSubject(), id);
     }
 
