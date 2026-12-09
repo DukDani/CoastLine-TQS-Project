@@ -169,7 +169,6 @@ values.
 | `POST /api/trips` | Tourist | Starts a trip immediately; body: `{"vehicleCode":"EB-001"}` |
 | `GET /api/trips` | Tourist | Lists only the caller's trip history, newest first |
 | `GET /api/trips/{id}` | Tourist | One of the caller's trips; 403 if it belongs to another tourist |
-| `POST /api/trips/{id}/end` | Tourist | Ends the caller's active trip and locks the vehicle, only within 30 m of a hub (BR4) that has space (BR3). A full hub answers 409 with `suggestedHub`, the nearest hub with space |
 | `POST /api/trips/{id}/end` | Tourist | Ends the caller's active trip and locks the vehicle, only within 30 m of a hub (BR4) that has space and whose zone, if any, is under its cap for today's season (BR3). A full hub or zone answers 409 with `suggestedHub`, the nearest hub with space, and `fullZone` when it is the zone |
 | `POST /api/bookings` | Tourist | Reserves a vehicle for a future interval |
 | `GET /api/bookings` | Tourist | Lists only the caller's reservations, including expired and unlocked ones |
