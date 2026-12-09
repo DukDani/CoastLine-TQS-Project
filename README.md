@@ -144,14 +144,16 @@ Every account starts as a tourist. An admin assigns the other roles:
 |---|---|---|
 | `PUT /api/vehicles/{code}/status` | Operator, admin | Changes a vehicle's state (US2.3) |
 | `POST /api/hubs`, `POST /api/vehicles` | Operator, admin | Registers a hub or a vehicle (US5.1) |
+| `GET /api/hubs` | Operator, admin, municipality manager | Lists the hubs with their capacity and zone |
 | `GET /api/kpis?from=YYYY-MM-DD&to=YYYY-MM-DD&season=HIGH` | Municipality manager, admin | Business KPIs and technical metrics for the period (US8.1). `season` is optional (`CUSTOM` by default); 400 if the period ends before it starts or is longer than 366 days |
+| `/api/seasons/**`, `/api/zones/**` | Municipality manager, admin | The season calendar and the zone caps (US4.1), see below |
 | `GET /api/admin/users` | Admin | Lists accounts (email and role only) |
 | `PUT /api/admin/users/{email}/role` | Admin | Body `{"role": "OPERATOR"}`. Assignable: `TOURIST`, `OPERATOR`, `TECHNICIAN`, `MUNICIPALITY_MANAGER`. 400 for `ADMIN`, 404 for an unknown email, 409 if the account is an admin |
 
 Without a token these answer 401; with a token of another role, 403. Reading the fleet, signing up and logging in
 need no token. The role travels inside the token, so a new role applies from the user's next login. In the web UI
 an admin manages roles on the **Accounts** page, only operators and admins see the vehicle state controls and the
-**Operations** page, and only municipality managers and admins see **KPIs & monitoring**. The fleet overview
+**Operations** page, and only municipality managers and admins see **KPIs & monitoring** and **Seasonal rules**. The fleet overview
 stays public.
 
 The first admin is created at startup from `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 12 characters), only if
@@ -168,13 +170,14 @@ values.
 | `GET /api/trips` | Tourist | Lists only the caller's trip history, newest first |
 | `GET /api/trips/{id}` | Tourist | One of the caller's trips; 403 if it belongs to another tourist |
 | `POST /api/trips/{id}/end` | Tourist | Ends the caller's active trip and locks the vehicle, only within 30 m of a hub (BR4) that has space (BR3). A full hub answers 409 with `suggestedHub`, the nearest hub with space |
+| `POST /api/trips/{id}/end` | Tourist | Ends the caller's active trip and locks the vehicle, only within 30 m of a hub (BR4) that has space and whose zone, if any, is under its cap for today's season (BR3). A full hub or zone answers 409 with `suggestedHub`, the nearest hub with space, and `fullZone` when it is the zone |
 | `POST /api/bookings` | Tourist | Reserves a vehicle for a future interval |
 | `GET /api/bookings` | Tourist | Lists only the caller's reservations, including expired and unlocked ones |
 | `POST /api/bookings/{id}/unlock` | Tourist | Starts a trip from the caller's reservation during its unlock window |
 
 Trip and booking endpoints require a tourist bearer token. A trip end moves a healthy vehicle to `AVAILABLE`;
 low battery or a reported fault moves it to `MAINTENANCE`. The web UI shows a tourist's reservation and trip
-history across reloads. End-of-trip hub-distance and capacity rules (BR3/BR4) remain outside this endpoint.
+history across reloads.
 
 ### Passes and payments (US2.1)
 
@@ -186,7 +189,8 @@ history across reloads. End-of-trip hub-distance and capacity rules (BR3/BR4) re
 | `GET /api/dashboard` | Tourist | The caller's dashboard (US3.4): active and past trips with duration and overtime cost (BR5), current pass, and every charge (pass, deposit hold per BR7, overtime) with the total charged, in euro cents |
 
 Products are a single trip and day, 3-day and 7-day passes. Every date has exactly one season, `LOW`, `MID`, `HIGH`
-or `EVENT` (BR8); the season calendar and the prices per season are seeded by Flyway. A pass starts at its first
+or `EVENT` (BR8); the prices per season are seeded by Flyway, and the season calendar is seeded too and then kept
+by the municipality manager (see below). A pass starts at its first
 unlock and lasts until 23:59 (Lisbon time) on its last day (BR6). Starting a trip or unlocking a reservation needs a
 valid pass or an unused single trip, otherwise it answers 402; it uses the active pass first, then the oldest one not
 started yet. In the web UI, **Passes and prices** is public; tourists buy there with a test card.
@@ -197,5 +201,22 @@ Payments go through a port with two adapters, chosen by `PAYMENT_PROVIDER`:
 |---|---|
 | `sandbox` (default) | An in-app test gateway, no key needed. `pm_card_chargeDeclined`, `pm_card_chargeDeclinedInsufficientFunds` and `pm_card_chargeDeclinedExpiredCard` are declined; any other token is approved |
 | `stripe` | Stripe test mode. Needs `STRIPE_SECRET_KEY` set to a test key (`sk_test_...`); the backend refuses to start with any other key. `StripePaymentGatewayIT` runs against Stripe only when that variable is set |
+
+### Season calendar and zone caps (US4.1)
+
+| Endpoint | Who | What it does |
+|---|---|---|
+| `GET /api/seasons/periods` | Municipality manager, admin | Lists the calendar's periods, earliest first |
+| `POST /api/seasons/periods`, `PUT /api/seasons/periods/{id}` | Municipality manager, admin | Adds or changes a period; body: `{"season":"HIGH","startsOn":"2028-06-15","endsOn":"2028-09-15","name":"Summer 2028"}`. 409 if it shares a day with another period |
+| `DELETE /api/seasons/periods/{id}` | Municipality manager, admin | Removes a period; its days become `LOW` |
+| `GET /api/zones` | Municipality manager, admin | Each zone with its caps, today's season and cap, the vehicles parked in it now and its hubs |
+| `POST /api/zones`, `PUT /api/zones/{code}` | Municipality manager, admin | Adds or changes a zone; body: `{"code":"MARINA","name":"Marina","caps":{"low":10,"mid":15,"high":20,"event":20}}` (no `code` on `PUT`). 409 for an existing code |
+| `PUT /api/zones/{zone}/hubs/{hub}`, `DELETE ...` | Municipality manager, admin | Puts a hub into the zone (moving it from any other) or takes it out |
+
+Periods cannot overlap, both of their days are included, and a day outside every period is `LOW`, so every date has
+exactly one season (BR8); the database refuses an overlap too. Each zone has a vehicle cap for every season. A trip
+cannot end at a hub of a zone that already holds today's cap (BR3); vehicles on a trip do not count, and lowering a
+cap moves no vehicle. Flyway seeds scenario S4: the beach zone (hub Praia) takes 30 vehicles in low season and 60 in
+high season, the old town (hub Centro) 25 all year. In the web UI this is the **Seasonal rules** page.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [AGENTS.md](AGENTS.md) for AI agent instructions.

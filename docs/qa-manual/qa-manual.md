@@ -89,12 +89,12 @@ CL-14.
 |-----|----------------------|----------|----------------|--------------------------------|
 | BR1 | Minimum age 16 | US1.1 | Unit, Gherkin | Planned (I2) |
 | BR2 | Minimum battery 15 % | US3.1, US7.1 | Unit, Gherkin, adapter integration | Unit covers 14 %/15 % and in-use behavior; US7.1 Gherkin covers fault and in-use cases; AMQP integration covers low battery, fault, and in-use behavior |
-| BR3 | Zone and hub capacity | US3.3, US4.1 | Unit, Gherkin | Planned (I2) |
+| BR3 | Zone and hub capacity | US3.3, US4.1 | Unit, integration, Gherkin | A trip cannot end at a full hub or in a zone at its cap for today's season; unit and integration cover the hub-then-zone locks and the suggestion that skips full zones; Gherkin covers the 30 low / 60 high beach example (60th accepted, 61st refused) and two tourists racing for a hub's last space |
 | BR4 | Trips end within 30 m of a hub | US3.3 | Unit, Gherkin | Planned (I2) |
 | BR5 | Maximum duration, overtime | US2.2, US4.2 | Unit | Planned (I3) |
 | BR6 | Pass validity | US2.1 | Unit, Gherkin | Unit covers the start at the first unlock and 23:59:59 on the last day (Lisbon time), and the single trip used once; Gherkin (`buy_pass.feature`) covers buying and unlocking with and without a pass |
 | BR7 | Deposit hold | US2.2 | Integration (payment sandbox) | Planned (I3) |
-| BR8 | One season per date | US2.1, US4.1 | Unit, integration, Gherkin | Unit covers the precedence EVENT > HIGH > MID > LOW and the LOW default; integration checks the seeded calendar; Gherkin covers the price of each product per season. US4.1 caps planned (I3) |
+| BR8 | One season per date | US2.1, US4.1 | Unit, integration, Gherkin | Periods cannot overlap: the database refuses it (integration) and the calendar fails rather than pick one (unit); a date outside every period is LOW; integration checks the seeded calendar and its inclusive boundaries; Gherkin covers the price of each product per season and the manager's overlapping periods being refused |
 | BR9 | One active trip per tourist | US3.2 | Unit | Planned (I2) |
 | BR10 | No overlapping bookings | US3.2 | Unit, concurrency | Planned (I2) |
 | BR11 | Unstarted bookings expire | US3.2 | Unit | Planned (I2) |
@@ -198,16 +198,17 @@ I1 baseline (`main` at the walking skeleton and the I1 report), are below. All t
   does not reveal which emails are registered.
 - **Access control (US1.2).** Roles are tourist, operator, technician, municipality manager and admin. The rules
   live in one place (`SecurityConfig`): operator actions (changing a vehicle's state, registering hubs and
-  vehicles) need operator or admin, account administration needs admin, the KPI report needs municipality
-  manager or admin, and trips and bookings need a tourist; without a token the API answers 401, with another
+  vehicles) need operator or admin, account administration needs admin, the KPI report, the season calendar
+  and the zone caps need municipality manager or admin, the hub list needs operator, admin or municipality
+  manager, and trips and bookings need a tourist; without a token the API answers 401, with another
   role 403. Only an admin assigns roles; the admin role
   cannot be handed out through the API and an admin's role cannot be changed, so the platform keeps its admin.
   A new role applies from the user's next login, because it travels inside the token (valid for at most 1 hour).
   The web UI hides controls a role cannot use, but the backend is what enforces the rules.
 - **Access-control tests.** Every protected endpoint has a web-slice test for 401 without a token and 403 for each
   role that must be refused, plus Gherkin scenarios that check the same rules end to end (`user_roles.feature`,
-  CL-40, logs in through the API; `hub_vehicle_registration.feature` and `kpis.feature` cover registration
-  and the KPI report).
+  CL-40, logs in through the API; `hub_vehicle_registration.feature`, `kpis.feature` and
+  `season_calendar_and_zone_caps.feature` cover registration, the KPI report and the seasonal rules).
 - **Data and AI.** Only synthetic data in tests and in prompts sent to AI tools (section 6.1).
 - **Open items.** CL-13 added no security checks beyond the SonarCloud gate and Dependabot. A threat analysis
   is still open.
@@ -266,7 +267,7 @@ deployment view of the Product Specification.
 | Integration | Adapters and persistence against real PostgreSQL and RabbitMQ (Testcontainers, Awaitility) | `*IT.java` | `./mvnw verify`, CI |
 | Acceptance (BDD) | Whole backend through the REST API, scenarios in Gherkin (Cucumber) | `src/test/resources/features/*.feature`, steps in `pt.ua.coastline.bdd` | `./mvnw verify`, CI |
 | End to end | Browser against the running stack (Playwright, chosen in CL-72) | `e2e/tests/*.spec.ts` | Separate workflow `e2e.yml` (on demand, nightly, PRs that touch `e2e/`) |
-| Performance | Named k6 scenarios and thresholds committed in Product Specification 4.2 | Executed from I4 | Separate workflow |
+| Performance | k6 SLO scenarios and thresholds in `tests/k6/slo.js` and section 5.4 | On demand in I4 against staging | `.github/workflows/performance.yml` |
 
 ## Principles
 
@@ -283,6 +284,16 @@ deployment view of the Product Specification.
   histogram for the p95 and 5xx-rate checks. The AMQP adapter records `coastline.telemetry.lag` in seconds
   from message timestamp to completed vehicle-state update, also with a Prometheus histogram. Both are
   exposed at `/actuator/prometheus` for US8.1 and the SLO checks.
+- **US4.1 season calendar and zone caps.** The municipality manager keeps the calendar and the caps through
+  `/api/seasons/periods` and `/api/zones`. BR8 is enforced twice: the service refuses an overlapping period with
+  a 409 that names the clashing one, and a PostgreSQL exclusion constraint (Flyway V15) refuses it even if two
+  requests race. Ending a trip locks the hub row and then the zone row, always in that order, so two tourists
+  cannot both take a zone's last place and the locks cannot deadlock. Tests: `SeasonCalendarTest`,
+  `SeasonPeriodServiceTest`, `ZoneCapsTest`, `ZoneServiceTest`, `HubZoneServiceTest`, `HubParkingServiceTest`
+  (unit); the controller tests for 401/403/400/404/409 through the real security rules; `SeasonCalendarIT`,
+  `SeasonPeriodServiceIT`, `ZoneRepositoryIT`, `ZoneServiceIT`, `HubParkingIT` (PostgreSQL); and
+  `season_calendar_and_zone_caps.feature` (acceptance criteria). Maintenance SLA deadlines (BR14) still use their
+  own configured high season, not this calendar.
 - **US8.1 KPI report.** `/api/kpis?from=YYYY-MM-DD&to=YYYY-MM-DD&season=CUSTOM` returns fleet-time
   utilization and availability, completed trips per day, average completed maintenance time, and the SLO
   measurements. The endpoint permits only municipality managers and admins; other authenticated roles get
@@ -310,7 +321,32 @@ its business rule by tag. Once Xray creates a Test issue, the scenario uses that
 `@TEST_CL-n`; never use a story key as a Test ID. CI uploads the JUnit and Cucumber XML files as an artifact in every run; they are
 imported into Xray against the iteration's test plan, and the test execution is attached to the sprint review.
 Coverage comes from JaCoCo and SonarCloud. The service-level objectives (Product Specification 4.2) are
-committed in I2 and each one names its k6 scenario and threshold; executable load tests are planned for I4.
+committed in I2 and each one names its k6 scenario and threshold. The I4 load test is run on demand against staging.
+
+## 5.4 SLO load tests
+
+After the workflow is available on the repository's default branch, the
+[Performance (k6 SLOs) workflow](https://github.com/DukDani/CoastLine-TQS-Project/actions/workflows/performance.yml)
+is dispatched manually against the staging environment. It runs `tests/k6/slo.js`; it is not part of the
+per-commit CI pipeline. Each run uploads `k6-slo-summary-<run number>` as an artifact for 90 days, including
+when a threshold fails. Link the run and record whether each threshold passed in the CL-22 issue/review.
+The initial isolated local Docker execution passed all thresholds; see the
+[CL-22 result summary](results/k6-slo-2026-12-08.md). This is local test evidence, not a deployed staging run.
+
+| SLO | k6 scenario / measurement | Threshold |
+|---|---|---|
+| SLO1 — booking latency | `booking_load`: 50 concurrent virtual tourists search available vehicles and each creates one future booking for the next high-season date; measure `POST /api/bookings` response time | p95 `< 500 ms` |
+| SLO3 — booking server-error rate | `booking_load`: valid `POST /api/bookings` requests returning HTTP 5xx | rate `< 1%`; the booking flow success guard also requires at least 99% HTTP 201 responses |
+| SLO2 — telemetry lag | `booking_load`: one designated iteration compares technical-metric telemetry counts before and after a 35-second observation while the simulator publishes 10 readings/s; read the backend p95 | p95 `< 5 s`; observed input rate must be at least 9.5 readings/s to validate the 10/s test setup |
+
+Configure the staging GitHub environment with `K6_BASE_URL`, `K6_LOAD_EMAIL_PREFIX`, `K6_LOAD_PASSWORD`,
+`K6_METRICS_EMAIL` and `K6_METRICS_PASSWORD`. The load account must be a tourist; the metrics account must be a
+municipality manager or admin. `K6_LOAD_EMAIL_PREFIX` names 50 distinct seeded tourists by appending `001` to
+`050` and `@example.test`. Before dispatch, staging must have at least 50 `AVAILABLE` vehicles and a simulator
+configured with ten vehicles at `SIM_INTERVAL_MS=1000` (10 readings/s). At least 50 available vehicles with
+codes `CL22NEXT-001` through `CL22NEXT-050` must be present. The flow reserves these vehicles, so use a
+disposable/resettable staging dataset and restore it before another run. A missing target,
+role, inventory, or telemetry rate is reported as a failed precondition/threshold, not as a passing SLO result.
 
 # Use of AI
 

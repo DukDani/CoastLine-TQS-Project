@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,13 +29,24 @@ class HubServiceTest {
     }
 
     @Test
+    void listsEveryHubWithItsZone() {
+        when(repository.findAllByOrderByCodeAsc()).thenReturn(List.of(
+                new Hub("HUB-CENTRO", "Centro", 40.64, -8.65, 25, "OLD-TOWN"),
+                new Hub("HUB-ESTACAO", "Estacao", 40.64, -8.64, 20)));
+
+        assertThat(service.list()).containsExactly(
+                new HubDto("HUB-CENTRO", "Centro", 40.64, -8.65, 25, "OLD-TOWN"),
+                new HubDto("HUB-ESTACAO", "Estacao", 40.64, -8.64, 20, null));
+    }
+
+    @Test
     void registersANewHub() {
         when(repository.existsByCode("HUB-NOVO")).thenReturn(false);
         when(repository.saveAndFlush(any(Hub.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         HubDto result = service.register(new HubRequest("HUB-NOVO", "Hub Novo", 40.64, -8.65, 20));
 
-        assertThat(result).isEqualTo(new HubDto("HUB-NOVO", "Hub Novo", 40.64, -8.65, 20));
+        assertThat(result).isEqualTo(new HubDto("HUB-NOVO", "Hub Novo", 40.64, -8.65, 20, null));
     }
 
     @Test

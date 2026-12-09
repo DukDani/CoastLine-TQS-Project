@@ -16,6 +16,11 @@ export function canViewKpis(account: Account | null): boolean {
   return account?.role === 'MUNICIPALITY_MANAGER' || account?.role === 'ADMIN'
 }
 
+/** US4.1: the season calendar and the zone caps, like the KPIs, belong to the municipality. */
+export function canManageSeasonalRules(account: Account | null): boolean {
+  return canViewKpis(account)
+}
+
 export function isTechnician(account: Account | null): boolean {
   return account?.role === 'TECHNICIAN'
 }
@@ -35,6 +40,7 @@ export function canAccessPath(account: Account | null, path: string): boolean {
   if (path.startsWith('/maintenance')) return canOperateFleet(account) || isTechnician(account)
   if (path.startsWith('/accounts')) return isAdmin(account)
   if (path.startsWith('/kpis')) return canViewKpis(account)
+  if (path.startsWith('/rules')) return canManageSeasonalRules(account)
   return false
 }
 

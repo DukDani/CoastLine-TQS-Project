@@ -1,6 +1,6 @@
-import { Activity, Bike, ChartNoAxesCombined, ChevronRight, LayoutDashboard, LogOut, Ticket, UsersRound, UserRound, Wrench, Zap } from 'lucide-react'
+import { Activity, Bike, CalendarRange, ChartNoAxesCombined, ChevronRight, LogOut, Ticket, UsersRound, UserRound, Wrench, Zap } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { canOperateFleet, canViewKpis, isAdmin, isTechnician, roleLabel } from '../auth/roles'
+import { canManageSeasonalRules, canOperateFleet, canViewKpis, isAdmin, isTechnician, roleLabel } from '../auth/roles'
 import { useAuth } from '../auth/useAuth'
 import ThemeToggle from './ThemeToggle'
 
@@ -112,6 +112,13 @@ export default function Layout() {
                 <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
               </NavLink>
             )}
+            {canManageSeasonalRules(account) && (
+              <NavLink to="/rules" className={navLinkClass}>
+                <CalendarRange className="h-4 w-4" aria-hidden="true" />
+                Seasonal rules
+                <ChevronRight className="ml-auto h-4 w-4 opacity-40" aria-hidden="true" />
+              </NavLink>
+            )}
           </nav>
         </div>
 
@@ -135,7 +142,7 @@ export default function Layout() {
             </span>
             CoastLine
           </NavLink>
-          <div className="hidden text-xs text-slate-500 lg:block">Operations <span className="mx-2 text-slate-300">/</span> {pathname === '/accounts' ? 'Accounts' : pathname === '/kpis' ? 'KPIs & monitoring' : pathname === '/rides' ? 'Find a ride' : pathname === '/dashboard' ? 'My dashboard' : pathname === '/passes' ? 'Passes and prices' : pathname === '/operations' ? 'Fleet operations' : pathname === '/maintenance' ? 'Maintenance tickets' : 'Fleet'}</div>
+          <div className="hidden text-xs text-slate-500 lg:block">Operations <span className="mx-2 text-slate-300">/</span> {pathname === '/accounts' ? 'Accounts' : pathname === '/kpis' ? 'KPIs & monitoring' : pathname === '/rules' ? 'Seasonal rules' : pathname === '/rides' ? 'Find a ride' : pathname === '/passes' ? 'Passes and prices' : pathname === '/operations' ? 'Fleet operations' : pathname === '/maintenance' ? 'Maintenance tickets' : 'Fleet'}</div>
           {account?.role === 'TOURIST' && (
             <NavLink to="/rides" className="ml-2 rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 lg:hidden">Find a ride</NavLink>
           )}
@@ -159,6 +166,11 @@ export default function Layout() {
           {canViewKpis(account) && (
             <NavLink to="/kpis" className="ml-2 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 lg:hidden">
               KPIs
+            </NavLink>
+          )}
+          {canManageSeasonalRules(account) && (
+            <NavLink to="/rules" className="ml-2 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 lg:hidden">
+              Rules
             </NavLink>
           )}
           <div className="ml-auto flex items-center gap-2.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm">

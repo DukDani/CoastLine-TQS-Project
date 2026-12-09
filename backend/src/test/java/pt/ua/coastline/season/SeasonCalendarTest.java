@@ -1,6 +1,7 @@
 package pt.ua.coastline.season;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -13,7 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-/** BR8: every date belongs to exactly one season. */
+/** BR8: every date belongs to exactly one season; periods cannot overlap. */
 @ExtendWith(MockitoExtension.class)
 class SeasonCalendarTest {
 
@@ -46,17 +47,12 @@ class SeasonCalendarTest {
     }
 
     @Test
-    void anEventInsideHighSeasonMakesTheDateAnEventDay() {
+    void overlappingPeriodsAreRefusedInsteadOfPickingOne() {
         when(periods.findCovering(DAY)).thenReturn(List.of(period(Season.EVENT), period(Season.HIGH)));
 
-        assertThat(calendar(Clock.systemUTC()).seasonOn(DAY)).isEqualTo(Season.EVENT);
-    }
-
-    @Test
-    void overlappingPeriodsGiveOneSeasonWhateverTheirOrder() {
-        when(periods.findCovering(DAY)).thenReturn(List.of(period(Season.MID), period(Season.HIGH), period(Season.LOW)));
-
-        assertThat(calendar(Clock.systemUTC()).seasonOn(DAY)).isEqualTo(Season.HIGH);
+        assertThatThrownBy(() -> calendar(Clock.systemUTC()).seasonOn(DAY))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("2026-08-15");
     }
 
     @Test
