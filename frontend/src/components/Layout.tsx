@@ -1,4 +1,4 @@
-import { Activity, Bike, CalendarRange, ChartNoAxesCombined, ChevronRight, LogOut, Ticket, UsersRound, UserRound, Wrench, Zap } from 'lucide-react'
+import { Activity, Bike, CalendarRange, ChartNoAxesCombined, ChevronRight, LayoutDashboard, LogOut, Ticket, UsersRound, UserRound, Wrench, Zap } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { canManageSeasonalRules, canOperateFleet, canViewKpis, isAdmin, isTechnician, roleLabel } from '../auth/roles'
 import { useAuth } from '../auth/useAuth'
@@ -142,7 +142,7 @@ export default function Layout() {
             </span>
             CoastLine
           </NavLink>
-          <div className="hidden text-xs text-slate-500 lg:block">Operations <span className="mx-2 text-slate-300">/</span> {pathname === '/accounts' ? 'Accounts' : pathname === '/kpis' ? 'KPIs & monitoring' : pathname === '/rules' ? 'Seasonal rules' : pathname === '/rides' ? 'Find a ride' : pathname === '/passes' ? 'Passes and prices' : pathname === '/operations' ? 'Fleet operations' : pathname === '/maintenance' ? 'Maintenance tickets' : 'Fleet'}</div>
+          <div className="hidden text-xs text-slate-500 lg:block">Operations <span className="mx-2 text-slate-300">/</span> {pathname === '/accounts' ? 'Accounts' : pathname === '/kpis' ? 'KPIs & monitoring' : pathname === '/rules' ? 'Seasonal rules' : pathname === '/dashboard' ? 'My dashboard' : pathname === '/rides' ? 'Find a ride' : pathname === '/passes' ? 'Passes and prices' : pathname === '/operations' ? 'Fleet operations' : pathname === '/maintenance' ? 'Maintenance tickets' : 'Fleet'}</div>
           {account?.role === 'TOURIST' && (
             <NavLink to="/rides" className="ml-2 rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 lg:hidden">Find a ride</NavLink>
           )}
