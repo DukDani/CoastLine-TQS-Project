@@ -48,6 +48,8 @@ public class SecurityConfig {
                                 .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name())
                         .requestMatchers(HttpMethod.PUT, "/api/vehicles/*/status")
                                 .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name())
+                        .requestMatchers(HttpMethod.GET, "/api/hubs")
+                                .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name(), Role.MUNICIPALITY_MANAGER.name())
                         .requestMatchers(HttpMethod.POST, "/api/hubs", "/api/vehicles")
                                 .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name())
                         .requestMatchers(HttpMethod.GET, "/api/passes/offers").permitAll()
