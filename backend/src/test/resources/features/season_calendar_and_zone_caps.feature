@@ -15,7 +15,7 @@ Feature: Season calendar and zone caps
     Background:
       Given the season calendar has a HIGH period "Summer 2031" from 2031-06-15 to 2031-09-15
 
-    @BR8
+    @BR8 @TEST_CL-167
     Scenario Outline: A period that shares a day with another is refused
       When the municipality manager adds a <season> period "<name>" from <from> to <to>
       Then the period is <result>
@@ -27,7 +27,7 @@ Feature: Season calendar and zone caps
         | MID    | Spring 2031     | 2031-04-01 | 2031-06-15 | refused |
         | MID    | Autumn 2031     | 2031-09-16 | 2031-10-31 | added   |
 
-    @BR8
+    @BR8 @TEST_CL-168
     Scenario Outline: Every date is in exactly one season, both ends of a period included
       Given the municipality manager adds a MID period "Spring 2031" from 2031-04-01 to 2031-06-14
       Then the date <date> is in <season> season
@@ -50,7 +50,7 @@ Feature: Season calendar and zone caps
       And a hub "HUB-Z3" 1100 metres north of hub "HUB-Z1" with capacity 40
       And the municipality manager puts hubs "HUB-Z1" and "HUB-Z2" into zone "BDD-BEACH"
 
-    @BR3
+    @BR3 @TEST_CL-169
     Scenario Outline: The last place under the zone's cap for today's season is accepted, the next is refused
       Given today is in <season> season
       And hub "HUB-Z1" already holds <atZ1> vehicles
@@ -66,7 +66,7 @@ Feature: Season calendar and zone caps
         | HIGH   | 30   | 29   | accepted |
         | HIGH   | 30   | 30   | refused  |
 
-    @BR3
+    @BR3 @TEST_CL-170
     Scenario: A zone at its cap names the zone and suggests the nearest hub outside it
       Given today is in HIGH season
       And hub "HUB-Z1" already holds 30 vehicles
@@ -78,7 +78,7 @@ Feature: Season calendar and zone caps
       And the refusal suggests hub "HUB-Z3"
       And tourist "ana.zona@example.com" has an active trip
 
-    @BR3
+    @BR3 @TEST_CL-171
     Scenario: Raising the cap of today's season lets the trip end
       Given today is in LOW season
       And hub "HUB-Z1" already holds 30 vehicles

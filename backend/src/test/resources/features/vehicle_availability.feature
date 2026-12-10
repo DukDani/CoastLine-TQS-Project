@@ -24,7 +24,7 @@ Feature: See available vehicles per hub and type
     When the tourist looks for available "E_BIKE" vehicles at hub "HUB-TESTE"
     Then the tourist sees the vehicles "AV-001"
 
-  @BR2
+  @BR2 @TEST_CL-177
   Scenario: A vehicle with a reported fault is not included in the public catalogue
     Given vehicle "AV-FAULT" at hub "HUB-TESTE" reports fault "brake sensor fault"
     When the tourist looks for available vehicles at hub "HUB-TESTE"
