@@ -1,8 +1,21 @@
 name: Performance (k6 SLOs)
 
-# Load tests run on demand, nightly, and on PRs that change the test or this workflow.
+# Load tests run on demand, nightly, and on PRs that change the test or this workflow. The SLO check runs every
+# time; the stress and soak tests (T10, CL-24) only when picked in "Run workflow", because they take longer.
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Which load test to run
+        type: choice
+        options: [slo, stress, soak]
+        default: slo
+      stress_peak:
+        description: Stress peak, booking flows per second
+        default: "200"
+      soak_minutes:
+        description: Soak duration in minutes (at most 50)
+        default: "10"
   schedule:
     - cron: "17 3 * * *"
   pull_request:
@@ -21,6 +34,7 @@ permissions:
 jobs:
   k6-slo:
     name: k6 SLO check on a disposable stack
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.profile == 'slo' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -63,6 +77,68 @@ jobs:
           path: artifacts/k6-slo-summary.json
           if-no-files-found: warn
           retention-days: 90
+
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail 200 backend simulator database rabbitmq
+
+      - name: Stop and remove the disposable stack
+        if: always()
+        run: docker compose down -v --remove-orphans
+
+  k6-stress-soak:
+    name: k6 ${{ inputs.profile }} test on a disposable stack
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.profile != 'slo' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      K6_PROFILE: ${{ inputs.profile }}
+      K6_STRESS_PEAK: ${{ inputs.stress_peak }}
+      K6_SOAK_MINUTES: ${{ inputs.soak_minutes }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create throwaway test credentials
+        shell: bash
+        run: |
+          admin_password="$(openssl rand -hex 32)"
+          load_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$admin_password"
+          echo "::add-mask::$load_password"
+          {
+            echo "ADMIN_EMAIL=k6-admin@example.test"
+            echo "ADMIN_PASSWORD=$admin_password"
+            echo "K6_ADMIN_EMAIL=k6-admin@example.test"
+            echo "K6_ADMIN_PASSWORD=$admin_password"
+            echo "K6_LOAD_EMAIL_PREFIX=cl24-load-"
+            echo "K6_LOAD_PASSWORD=$load_password"
+            echo "K6_BASE_URL=http://localhost:8080"
+            echo "SIM_INTERVAL_MS=1000"
+          } >> "$GITHUB_ENV"
+
+      - name: Set up k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Start the disposable backend and simulator stack
+        run: docker compose up -d --build --wait backend simulator
+
+      - name: Run the ${{ inputs.profile }} test
+        run: |
+          mkdir -p artifacts
+          k6 run tests/k6/stress.js
+
+      - name: Keep the k6 summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-${{ inputs.profile }}-summary-${{ github.run_number }}
+          path: artifacts/k6-${{ inputs.profile }}-summary.json
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Backend resource use at the end of the run
+        if: always()
+        run: docker stats --no-stream coastline-backend coastline-database
 
       - name: Stack logs on failure
         if: failure()

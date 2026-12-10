@@ -267,7 +267,7 @@ deployment view of the Product Specification.
 | Integration | Adapters and persistence against real PostgreSQL and RabbitMQ (Testcontainers, Awaitility) | `*IT.java` | `./mvnw verify`, CI |
 | Acceptance (BDD) | Whole backend through the REST API, scenarios in Gherkin (Cucumber) | `src/test/resources/features/*.feature`, steps in `pt.ua.coastline.bdd` | `./mvnw verify`, CI |
 | End to end | Browser against the running stack (Playwright, chosen in CL-72) | `e2e/tests/*.spec.ts` | Separate workflow `e2e.yml` (on demand, nightly, PRs that touch `e2e/`) |
-| Performance | k6 SLO scenarios and thresholds in `tests/k6/slo.js` and section 5.4 | On demand in I4 against staging | `.github/workflows/performance.yml` |
+| Performance | k6 SLO scenarios and thresholds in `tests/k6/slo.js` (section 5.4); stress and soak tests in `tests/k6/stress.js` (section 5.5) | SLO: on demand, nightly and on PRs that touch `tests/k6/`. Stress and soak: on demand | `.github/workflows/performance.yml` |
 
 ## Principles
 
@@ -347,6 +347,23 @@ configured with ten vehicles at `SIM_INTERVAL_MS=1000` (10 readings/s). At least
 codes `CL22NEXT-001` through `CL22NEXT-050` must be present. The flow reserves these vehicles, so use a
 disposable/resettable staging dataset and restore it before another run. A missing target,
 role, inventory, or telemetry rate is reported as a failed precondition/threshold, not as a passing SLO result.
+
+## 5.5 Stress and soak tests
+
+The SLO run (section 5.4) checks the expected peak: 50 tourists booking at once. `tests/k6/stress.js` (T10,
+CL-24) goes beyond it with the same booking flow (search the available vehicles, then book one), in two profiles
+picked with `K6_PROFILE`. Each flow books its own vehicle and hour, so a refused booking can only come from the
+load.
+
+| Profile | Load | Pass criteria |
+|---|---|---|
+| `stress` | Booking flows per second climb from 5 to a quarter, a half and all of `K6_STRESS_PEAK` (default 200/s, four times the SLO peak), hold the peak for a minute, then stop. About 5 minutes | No HTTP 5xx (`< 1%`), at least 99% of bookings created, no iteration dropped, booking p95 `< 2 s` (a warning line, not the SLO). The report gives the booking p95 for each step, to show where latency starts to grow |
+| `soak` | A steady 5 booking flows/s for `K6_SOAK_MINUTES` (default 10, at most 50 because test tokens last an hour) | The same error criteria, and the booking p95 stays under the SLO's 500 ms both in the first 80% and in the last 20% of the run, so a slow leak shows as a failure |
+
+The tests run from "Run workflow" in the Performance workflow, choosing `stress` or `soak` (the default, `slo`,
+runs section 5.4). They start a disposable backend and simulator stack with throwaway credentials, upload
+`k6-<profile>-summary-<run number>` for 90 days and print the backend's CPU and memory at the end. They are not
+part of the nightly run because they take longer. Results: [CL-24 stress and soak run](results/k6-stress-soak-2026-12-10.md).
 
 # Use of AI
 
