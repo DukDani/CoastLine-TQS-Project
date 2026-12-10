@@ -25,6 +25,7 @@ are matched with the course checklist.
 | Course ID | Practice | How CoastLine applies it | Evidence |
 |-------|--------------------|----------------------------------------|---------------------------------|
 | T1 | Acceptance tests in Gherkin | Core stories have Gherkin scenarios, run by Cucumber in the integration phase | `backend/src/test/resources/features/`, `backend/src/test/java/pt/ua/coastline/bdd/` |
+| T4 | End-to-end tests of the web UI | Playwright against the whole stack for the core journeys: sign-up and login, buying a pass, riding and booking, and the operator's hub, vehicle and fleet status. Separate workflow, nightly and on demand | `e2e/tests/`, `.github/workflows/e2e.yml`, section 5.3 |
 | to map | Unit vs integration separation | `*Test` runs in Surefire, `*IT` in Failsafe; unit tests need no Docker | `CONTRIBUTING.md` (Tests), `backend/pom.xml` |
 | to map | Realistic integration tests | Testcontainers start PostgreSQL and RabbitMQ; no mocks of the database | `TestcontainersConfiguration.java`, `TelemetryAmqpIT.java`, `VehicleRepositoryIT.java` |
 | D1 | Feature branches and merge by pull request (**partial**) | One branch per Jira issue, merged into the `Dev` integration branch; `Dev` reaches `main` through a release pull request at the end of an iteration. Every change goes through a pull request with one approval, by team rule. `main` and `Dev` are not protected on GitHub (private repository on the free plan; team decision) | `CONTRIBUTING.md`, section 3.1 |
@@ -332,6 +333,29 @@ its business rule by tag. Once Xray creates a Test issue, the scenario uses that
 imported into Xray against the iteration's test plan, and the test execution is attached to the sprint review.
 Coverage comes from JaCoCo and SonarCloud. The service-level objectives (Product Specification 4.2) are
 committed in I2 and each one names its k6 scenario and threshold. The I4 load test is run on demand against staging.
+
+## 5.3 End-to-end tests
+
+Playwright (chosen in CL-72) drives Chromium against the whole stack, started with the production override like the
+deployed app (web UI on one port, proxying `/api`). The
+[E2E workflow](https://github.com/DukDani/CoastLine-TQS-Project/actions/workflows/e2e.yml) runs it nightly, on demand
+and on pull requests that change `e2e/` or the workflow. Each run uploads the HTML report (`playwright-report`),
+and the stack logs when a test fails. The run on the CL-23 pull request is the I4 evidence.
+
+| Journey | Stories | Spec |
+|---|---|---|
+| Sign up, log in and out, wrong password, duplicate email, under 16 refused, public catalogue only, expired token | US1.1, BR1 | `tourist-account.spec.ts` |
+| Compare today's prices, buy a pass with the test card, declined card | US2.1 | `buy-pass.spec.ts` |
+| Find an available vehicle, ride it now and end the trip at its hub; book one for later | US3.1–US3.3, BR4, BR6 | `ride.spec.ts` |
+| The admin makes a new account an operator, who registers a hub and a vehicle and sees the fleet status per hub | US1.2, US5.1 | `operator-fleet.spec.ts` |
+
+Rules:
+- Each test creates its own accounts and codes, so tests run in parallel and on a stack used before.
+- A trip uses one of the simulator's vehicles, the only ones with a position near a hub (BR4). The trip test and
+  the booking test take vehicles from different hubs.
+- The workflow makes up a throwaway first admin for each run (`ADMIN_EMAIL`/`ADMIN_PASSWORD` of the stack,
+  `E2E_ADMIN_EMAIL`/`E2E_ADMIN_PASSWORD` of the tests, password masked in the log). Without them the operator test
+  is skipped locally and fails in CI.
 
 ## 5.4 SLO load tests
 
