@@ -23,10 +23,10 @@ export default function AvailableVehiclesPage() {
       <header>
         <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-700">CoastLine · Public catalogue</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">Vehicles available to reserve</h1>
-        <p className="mt-2 text-sm text-slate-500">Only vehicles currently available for a ride are shown.</p>
+        <p className="mt-2 text-sm text-slate-600">Only vehicles currently available for a ride are shown.</p>
       </header>
       <div className="flex justify-end gap-2 text-sm font-semibold">
-        <Link className="rounded-lg bg-sky-600 px-4 py-2 text-white hover:bg-sky-700" to="/signup">Sign up to ride</Link>
+        <Link className="rounded-lg bg-sky-700 px-4 py-2 text-white hover:bg-sky-800" to="/signup">Sign up to ride</Link>
         <Link className="rounded-lg border border-slate-200 px-4 py-2 text-slate-700 hover:bg-slate-50" to="/login">Log in</Link>
       </div>
       {error && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800">The available vehicles could not be loaded.</p>}

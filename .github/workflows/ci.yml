@@ -169,6 +169,39 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
           docker compose -f docker-compose.yml -f docker-compose.prod.yml build frontend
 
+      # Q6 (CL-24): scan the images this project builds (the deployed ones; the frontend is its production image by
+      # now). A CRITICAL vulnerability that has a fix fails the build. HIGH ones are listed and kept in the report,
+      # to be fixed in their own pull request, so a new upstream finding does not block unrelated work.
+      - name: Scan the images with Trivy
+        run: |
+          mkdir -p trivy-reports
+          trivy() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache" \
+              -v "$PWD/trivy-reports:/reports" aquasec/trivy:0.58.1 "$@"
+          }
+          failed=""
+          for image in $(docker compose -f docker-compose.yml -f docker-compose.prod.yml config --images | grep -v ':'); do
+            echo "::group::$image"
+            trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+              --format json --output "/reports/$image.json" "$image"
+            trivy convert --format table "/reports/$image.json"
+            trivy image --quiet --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 \
+              --format table "$image" > /dev/null || failed="$failed $image"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Fixable CRITICAL vulnerabilities in:$failed (see the Trivy report)"
+            exit 1
+          fi
+
+      - name: Upload the Trivy report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-reports
+          path: trivy-reports/
+          if-no-files-found: ignore
+
   # Continuous deployment (D3/D4, CL-17): every push to main that passes CI is deployed to the
   # department VM. The job runs on the self-hosted runner installed on that VM (label deti-vm),
   # because GitHub-hosted runners cannot reach the university network. Secrets stay in

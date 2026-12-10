@@ -32,3 +32,5 @@ stack logs on failure).
 - One file per journey in `tests/*.spec.ts`, named after the story (US1.1 and so on).
 - Create your own data (unique email, new vehicle) so a test does not depend on another or on a previous run.
 - Prefer roles and labels (`getByRole`, `getByLabel`); use `data-testid` only where there is nothing better.
+- `accessibility.spec.ts` (T8, CL-24) runs axe on the guest and tourist pages against WCAG 2.1 A and AA; any
+  violation fails, with the rule and elements in the message. Add a page there when you add one to the UI.
