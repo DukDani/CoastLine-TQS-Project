@@ -22,6 +22,9 @@ services:
 
   backend:
     ports: !reset []
+    environment:
+      # CL-21: the deployed MVP also gets the representative synthetic data in db/seed (seeded once)
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/seed
     restart: unless-stopped
 
   simulator:
