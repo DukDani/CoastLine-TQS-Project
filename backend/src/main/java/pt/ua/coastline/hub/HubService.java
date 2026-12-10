@@ -1,16 +1,23 @@
 package pt.ua.coastline.hub;
 
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** US5.1: registers hubs. A hub code is unique. */
+/** US5.1: registers and lists hubs. A hub code is unique. */
 @Service
 @RequiredArgsConstructor
 public class HubService {
 
     private final HubRepository repository;
+
+    /** Every hub by code, with its zone (US4.1: the manager picks hubs to put into zones). */
+    @Transactional(readOnly = true)
+    public List<HubDto> list() {
+        return repository.findAllByOrderByCodeAsc().stream().map(HubDto::from).toList();
+    }
 
     @Transactional
     public HubDto register(HubRequest request) {

@@ -21,7 +21,12 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import pt.ua.coastline.hub.HubFullException;
+import pt.ua.coastline.hub.HubSuggestion;
+import pt.ua.coastline.hub.OutsideHubException;
+import pt.ua.coastline.hub.ZoneFullException;
 import pt.ua.coastline.identity.Role;
+import pt.ua.coastline.season.Season;
 import pt.ua.coastline.vehicle.VehicleNotFoundException;
 
 @WebMvcTest(TripController.class)
@@ -42,6 +47,30 @@ class TripControllerTest {
 
     private org.springframework.test.web.servlet.ResultActions unlock(RequestPostProcessor auth) throws Exception {
         return mvc.perform(post("/api/trips").with(auth).contentType(MediaType.APPLICATION_JSON).content(BODY));
+    }
+
+    @Test
+    void aTouristGetsOneOfTheirTrips() throws Exception {
+        when(service.get("ana.viagem@example.com", 5L))
+                .thenReturn(new TripDto(5L, "UB-001", Instant.parse("2026-12-05T10:00:00Z"), null));
+
+        mvc.perform(get("/api/trips/5").with(tourist()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vehicleCode").value("UB-001"));
+    }
+
+    @Test
+    void anotherTouristsTripIsForbidden() throws Exception {
+        when(service.get("ana.viagem@example.com", 5L)).thenThrow(new NotYourTripException(5L));
+
+        mvc.perform(get("/api/trips/5").with(tourist())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void readingAnUnknownTripIsNotFound() throws Exception {
+        when(service.get("ana.viagem@example.com", 5L)).thenThrow(new TripNotFoundException(5L));
+
+        mvc.perform(get("/api/trips/5").with(tourist())).andExpect(status().isNotFound());
     }
 
     @Test
@@ -138,6 +167,48 @@ class TripControllerTest {
         when(service.unlockNow("ana.viagem@example.com", "UB-001")).thenThrow(new VehicleNotAvailableException("UB-001"));
 
         unlock(tourist()).andExpect(status().isConflict());
+    }
+
+    @Test
+    void endingOutsideAnyHubIsAConflictBR4() throws Exception {
+        when(service.finish("ana.viagem@example.com", 5L)).thenThrow(new OutsideHubException("UB-001", false));
+
+        mvc.perform(post("/api/trips/5/end").with(tourist()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("30 m")));
+    }
+
+    @Test
+    void endingAtAFullHubIsAConflictThatSuggestsTheNearestHubWithSpaceBR3() throws Exception {
+        when(service.finish("ana.viagem@example.com", 5L))
+                .thenThrow(new HubFullException("HUB-CENTRO", new HubSuggestion("HUB-PRAIA", "Praia", 500)));
+
+        mvc.perform(post("/api/trips/5/end").with(tourist()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.suggestedHub.code").value("HUB-PRAIA"))
+                .andExpect(jsonPath("$.suggestedHub.distanceMeters").value(500))
+                .andExpect(jsonPath("$.fullZone").doesNotExist());
+    }
+
+    @Test
+    void endingAtAFullHubWithNoOtherSpaceHasNoSuggestionBR3() throws Exception {
+        when(service.finish("ana.viagem@example.com", 5L)).thenThrow(new HubFullException("HUB-CENTRO", null));
+
+        mvc.perform(post("/api/trips/5/end").with(tourist()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.suggestedHub").doesNotExist());
+    }
+
+    @Test
+    void endingInAZoneAtItsSeasonCapIsAConflictThatNamesTheZoneBR3() throws Exception {
+        when(service.finish("ana.viagem@example.com", 5L)).thenThrow(new ZoneFullException(
+                "HUB-PRAIA", "Beach", Season.HIGH, 60, new HubSuggestion("HUB-CENTRO", "Centro", 800)));
+
+        mvc.perform(post("/api/trips/5/end").with(tourist()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.fullZone").value("Beach"))
+                .andExpect(jsonPath("$.suggestedHub.code").value("HUB-CENTRO"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("HIGH season cap of 60")));
     }
 
     @Test

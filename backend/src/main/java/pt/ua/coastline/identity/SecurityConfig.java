@@ -15,8 +15,8 @@ import org.springframework.security.web.SecurityFilterChain;
 /**
  * Stateless API secured with bearer JWTs (issued by {@link TokenService}).
  * Per-role rules (US1.2): operator actions (changing a vehicle's state, registering hubs and vehicles) need
- * OPERATOR or ADMIN, account administration needs ADMIN, the KPI report (US8.1) needs MUNICIPALITY_MANAGER or
- * ADMIN, and unlocking or booking a vehicle (US3.2) needs TOURIST; without a token the answer is 401, with a
+ * OPERATOR or ADMIN, account administration needs ADMIN, the KPI report (US8.1), the season calendar and the zone caps (US4.1) need
+ * MUNICIPALITY_MANAGER or ADMIN, and unlocking or booking a vehicle (US3.2) needs TOURIST; without a token the answer is 401, with a
  * token of another role 403. Reading the fleet, signing up and logging in stay open.
  * CSRF protection is off because no cookies or sessions are used.
  */
@@ -31,13 +31,29 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/me").authenticated()
                         .requestMatchers("/api/admin/**").hasRole(Role.ADMIN.name())
-                        .requestMatchers("/api/kpis/**")
+                        .requestMatchers(HttpMethod.GET, "/api/maintenance/technicians")
+                                .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name())
+                        .requestMatchers(HttpMethod.POST, "/api/maintenance/tickets")
+                                .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name())
+                        .requestMatchers(HttpMethod.GET, "/api/maintenance/tickets")
+                                .hasRole(Role.TECHNICIAN.name())
+                        .requestMatchers(HttpMethod.PATCH, "/api/maintenance/tickets/*/complete")
+                                .hasRole(Role.TECHNICIAN.name())
+                        .requestMatchers("/api/kpis/**", "/api/seasons/**", "/api/zones/**")
                                 .hasAnyRole(Role.MUNICIPALITY_MANAGER.name(), Role.ADMIN.name())
+                        .requestMatchers(HttpMethod.GET, "/api/vehicles/available").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/vehicles")
+                                .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name(), Role.TECHNICIAN.name())
+                        .requestMatchers(HttpMethod.GET, "/api/fleet/status")
+                                .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name())
                         .requestMatchers(HttpMethod.PUT, "/api/vehicles/*/status")
                                 .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name())
+                        .requestMatchers(HttpMethod.GET, "/api/hubs")
+                                .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name(), Role.MUNICIPALITY_MANAGER.name())
                         .requestMatchers(HttpMethod.POST, "/api/hubs", "/api/vehicles")
                                 .hasAnyRole(Role.OPERATOR.name(), Role.ADMIN.name())
-                        .requestMatchers("/api/trips/**", "/api/bookings/**").hasRole(Role.TOURIST.name())
+                        .requestMatchers(HttpMethod.GET, "/api/passes/offers").permitAll()
+                        .requestMatchers("/api/trips/**", "/api/bookings/**", "/api/passes/**", "/api/dashboard").hasRole(Role.TOURIST.name())
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
         return http.build();

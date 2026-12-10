@@ -28,13 +28,30 @@ async function signUp(page: Page, email: string, age: number) {
 
 test('a new tourist signs up, is logged in and sees the fleet', async ({ page }) => {
   const email = uniqueEmail()
+  const availableResponsePromise = page.waitForResponse((response) =>
+    response.url().includes('/api/vehicles/available') && response.request().method() === 'GET')
 
   await signUp(page, email, 30)
 
-  await expect(page).toHaveURL('/')
-  await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible()
+  await expect(page).toHaveURL('/rides')
+  await expect(page.getByRole('heading', { name: 'Your next ride starts here.' })).toBeVisible()
   await expect(page.getByText(email)).toBeVisible()
-  await expect(page.getByTestId('fleet-table')).toContainText('EB-001')
+
+  const availableResponse = await availableResponsePromise
+  const publicVehicles = await availableResponse.json() as Array<Record<string, unknown>>
+  expect(availableResponse.status()).toBe(200)
+  expect(publicVehicles.length).toBeGreaterThan(0)
+  for (const vehicle of publicVehicles) {
+    expect(Object.keys(vehicle).sort()).toEqual(['code', 'hubCode', 'type'])
+  }
+  const internalFleetResponse = await page.evaluate(async () => fetch('/api/vehicles', {
+    headers: { Authorization: `Bearer ${localStorage.getItem('coastline.accessToken')}` },
+  }).then((response) => response.status))
+  expect(internalFleetResponse).toBe(403)
+  const fleetCountsResponse = await page.evaluate(async () => fetch('/api/fleet/status', {
+    headers: { Authorization: `Bearer ${localStorage.getItem('coastline.accessToken')}` },
+  }).then((response) => response.status))
+  expect(fleetCountsResponse).toBe(403)
 })
 
 test('a tourist can log out and log in again', async ({ page }) => {
@@ -51,7 +68,7 @@ test('a tourist can log out and log in again', async ({ page }) => {
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Log in', exact: true }).click()
 
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/rides')
   await expect(page.getByText(email)).toBeVisible()
 })
 
@@ -68,7 +85,7 @@ test('a wrong password is refused', async ({ page }) => {
 test('the same email cannot sign up twice', async ({ page }) => {
   const email = uniqueEmail()
   await signUp(page, email, 30)
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/rides')
 
   await signUp(page, email, 30)
 
@@ -82,12 +99,24 @@ test('someone under 16 cannot sign up (BR1)', async ({ page }) => {
   await expect(page).toHaveURL(/\/signup$/)
 })
 
-test('a guest sees the fleet without logging in', async ({ page }) => {
+test('a guest sees only vehicles available to reserve', async ({ page }) => {
+  const availableResponsePromise = page.waitForResponse((response) =>
+    response.url().includes('/api/vehicles/available') && response.request().method() === 'GET')
   await page.goto('/')
 
-  await expect(page.getByRole('heading', { name: 'Fleet overview' })).toBeVisible()
-  await expect(page.getByTestId('fleet-table')).toContainText('EB-001')
-  await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Vehicles available to reserve' })).toBeVisible()
+  await expect(page.getByTestId('available-vehicles').locator('> *').first()).toBeVisible()
+  await expect(page.getByTestId('available-vehicles')).not.toContainText(/maintenance|fault|reserved|in use/i)
+  await expect(page.getByRole('main').getByRole('link', { name: 'Log in' })).toBeVisible()
+
+  const availableResponse = await availableResponsePromise
+  const publicVehicles = await availableResponse.json() as Array<Record<string, unknown>>
+  expect(availableResponse.status()).toBe(200)
+  for (const vehicle of publicVehicles) {
+    expect(Object.keys(vehicle).sort()).toEqual(['code', 'hubCode', 'type'])
+  }
+  const internalFleetResponse = await page.request.get('/api/vehicles')
+  expect(internalFleetResponse.status()).toBe(401)
 })
 
 test('a guest is redirected to login before opening their rides', async ({ page }) => {

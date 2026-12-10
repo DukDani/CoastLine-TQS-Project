@@ -59,7 +59,8 @@ update this file in the same PR.
 
 ## Hard rules for agents
 
-- **Agents never merge** and never push to `main`. Open a PR from a feature branch named `<JIRA-KEY>-short-description`.
+- **Agents never merge** and never push to `main` or `Dev`. Branch from `Dev` and open a PR into `Dev` from a feature
+  branch named `<JIRA-KEY>-short-description`. Only the release PR takes `Dev` into `main`.
 - Put the Jira key in commit messages: `CL-12: short imperative summary`.
 - **No secrets, credentials or personal data** in code, prompts, logs or test data. Use synthetic data.
 - Do not disable quality gates, linters or tests, and do not add `@Disabled` without a linked Jira issue.

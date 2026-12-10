@@ -25,13 +25,14 @@ public class VehicleAvailabilityService {
      * The fleet is small (hundreds of vehicles), so hub and type are filtered in memory.
      */
     @Transactional(readOnly = true)
-    public List<VehicleDto> findAvailable(String hubCode, VehicleType type) {
+    public List<ReservableVehicleDto> findAvailable(String hubCode, VehicleType type) {
         return repository
                 .findByStatusAndBatteryLevelGreaterThanEqualOrderByCodeAsc(VehicleStatus.AVAILABLE, minBattery)
                 .stream()
+                .filter(v -> v.getFault() == null || v.getFault().isBlank())
                 .filter(v -> hubCode == null || hubCode.isBlank() || hubCode.equals(v.getHubCode()))
                 .filter(v -> type == null || v.getType() == type)
-                .map(VehicleDto::from)
+                .map(ReservableVehicleDto::from)
                 .toList();
     }
 }

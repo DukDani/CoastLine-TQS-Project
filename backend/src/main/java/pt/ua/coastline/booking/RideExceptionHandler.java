@@ -4,6 +4,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import pt.ua.coastline.hub.HubFullException;
+import pt.ua.coastline.hub.HubSuggestion;
+import pt.ua.coastline.hub.OutsideHubException;
+import pt.ua.coastline.hub.ZoneFullException;
+import pt.ua.coastline.pass.NoValidPassException;
 import pt.ua.coastline.trip.ActiveTripException;
 import pt.ua.coastline.trip.TripController;
 import pt.ua.coastline.trip.TripAlreadyEndedException;
@@ -15,6 +20,33 @@ import pt.ua.coastline.vehicle.VehicleNotFoundException;
 /** Error answers of booking and unlocking (US3.2): 400 bad period, 403 not yours, 404 unknown, 409 not allowed now. */
 @RestControllerAdvice(assignableTypes = {BookingController.class, TripController.class})
 class RideExceptionHandler {
+
+    /** US2.1: 402 when nothing the tourist bought covers the unlock, so the answer is to buy a pass. */
+    @ExceptionHandler(NoValidPassException.class)
+    ProblemDetail handleNoValidPass(NoValidPassException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.PAYMENT_REQUIRED, ex.getMessage());
+    }
+
+    /** BR4: 409 when the vehicle is not within 30 m of a hub (or its position is unknown). */
+    @ExceptionHandler(OutsideHubException.class)
+    ProblemDetail handleOutsideHub(OutsideHubException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** BR3: 409 when the hub is full; {@code suggestedHub} is the nearest hub with space, if there is one. */
+    @ExceptionHandler(HubFullException.class)
+    ProblemDetail handleHubFull(HubFullException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        HubSuggestion suggestion = ex.getSuggestion();
+        if (suggestion != null) {
+            problem.setProperty("suggestedHub", suggestion);
+        }
+        if (ex instanceof ZoneFullException zoneFull) {
+            // the hub has space but its zone is at today's cap (BR3, US4.1): the page says so instead of "hub full"
+            problem.setProperty("fullZone", zoneFull.getZoneName());
+        }
+        return problem;
+    }
 
     @ExceptionHandler(InvalidBookingPeriodException.class)
     ProblemDetail handleInvalidPeriod(InvalidBookingPeriodException ex) {

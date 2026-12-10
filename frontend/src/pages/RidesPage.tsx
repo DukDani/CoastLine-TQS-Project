@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { isAxiosError } from 'axios'
 import { Bike, CalendarClock, Clock3, MapPin, Zap } from 'lucide-react'
-import { getHubFleetStatus, type HubFleetStatus } from '../api/operations'
+import { Link } from 'react-router-dom'
 import { bookVehicle, finishTrip, getAvailableVehicles, getMyBookings, getMyTrips, startTrip, unlockBooking, type Booking, type Trip } from '../api/rides'
-import type { Vehicle, VehicleType } from '../api/vehicles'
+import type { ReservableVehicle, VehicleType } from '../api/vehicles'
 import { useAuth } from '../auth/useAuth'
 
 const vehicleTypes: VehicleType[] = ['E_BIKE', 'E_SCOOTER', 'CARGO_BIKE', 'ADAPTED_BIKE']
@@ -28,17 +28,47 @@ function problemMessage(error: unknown): string {
   return 'Não foi possível concluir o pedido. Tenta novamente.'
 }
 
+/** An unlock without a valid pass or single trip (BR6) points the tourist to the passes page. */
+function unlockMessage(error: unknown): ReactNode {
+  if (isAxiosError(error) && error.response?.status === 402) {
+    return <>Precisas de um passe ou de uma viagem simples para desbloquear um veículo. <Link to="/passes" className="font-semibold underline">Comprar um passe</Link></>
+  }
+  return problemMessage(error)
+}
+
+interface EndTripProblem {
+  detail?: string
+  suggestedHub?: { code: string, name: string, distanceMeters: number }
+  fullZone?: string
+}
+
+/** A refused trip end (BR3, BR4) explains why and, when the hub or its zone is full, names the nearest hub with space. */
+function endTripMessage(error: unknown): string {
+  if (isAxiosError(error) && error.response?.status === 409) {
+    const problem = error.response.data as EndTripProblem | undefined
+    if (problem?.suggestedHub) {
+      const { name, distanceMeters } = problem.suggestedHub
+      const reason = problem.fullZone
+        ? `A zona ${problem.fullZone} atingiu o limite de veículos desta época.`
+        : 'O hub está cheio.'
+      return `${reason} Hub mais próximo com espaço: ${name} (${distanceMeters} m).`
+    }
+    if (problem?.detail) return problem.detail
+  }
+  return problemMessage(error)
+}
+
 function vehicleLabel(type: VehicleType): string {
   return type.replaceAll('_', ' ').toLowerCase().replace(/^\w/, (letter) => letter.toUpperCase())
 }
 
 export default function RidesPage() {
   const { account } = useAuth()
-  const [vehicles, setVehicles] = useState<Vehicle[]>([])
-  const [hubs, setHubs] = useState<HubFleetStatus[]>([])
+  const [vehicles, setVehicles] = useState<ReservableVehicle[]>([])
+  const [hubs, setHubs] = useState<{ code: string; name: string }[]>([])
   const [selectedHub, setSelectedHub] = useState('')
   const [selectedType, setSelectedType] = useState<VehicleType | ''>('')
-  const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null)
+  const [selectedVehicle, setSelectedVehicle] = useState<ReservableVehicle | null>(null)
   const [startsAt, setStartsAt] = useState(() => localDateTime(new Date(Date.now() + 10 * 60_000)))
   const [endsAt, setEndsAt] = useState(() => localDateTime(new Date(Date.now() + 70 * 60_000)))
   const [bookings, setBookings] = useState<Booking[]>([])
@@ -46,7 +76,7 @@ export default function RidesPage() {
   const [now, setNow] = useState(Date.now())
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ReactNode>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
@@ -59,13 +89,14 @@ export default function RidesPage() {
     setLoading(true)
     Promise.all([
       getAvailableVehicles(selectedHub || undefined, selectedType || undefined),
-      getHubFleetStatus(),
+      getAvailableVehicles(),
       getMyBookings(),
       getMyTrips(),
-    ]).then(([available, fleet, myBookings, myTrips]) => {
+    ]).then(([available, publicVehicles, myBookings, myTrips]) => {
       if (!active) return
       setVehicles(available)
-      setHubs(fleet)
+      setHubs([...new Set(publicVehicles.map((vehicle) => vehicle.hubCode).filter((hub): hub is string => Boolean(hub)))]
+        .map((code) => ({ code, name: code })))
       setBookings(myBookings)
       setTrips(myTrips)
       setError(null)
@@ -98,7 +129,7 @@ export default function RidesPage() {
     }
   }
 
-  async function rideNow(vehicle: Vehicle) {
+  async function rideNow(vehicle: ReservableVehicle) {
     setBusy(true)
     setError(null)
     setNotice(null)
@@ -107,7 +138,7 @@ export default function RidesPage() {
       setTrips((current) => [started, ...current])
       void getAvailableVehicles(selectedHub || undefined, selectedType || undefined).then(setVehicles).catch(() => undefined)
     } catch (reason) {
-      setError(problemMessage(reason))
+      setError(unlockMessage(reason))
     } finally {
       setBusy(false)
     }
@@ -122,7 +153,7 @@ export default function RidesPage() {
       setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, status: 'UNLOCKED' } : item))
       setNotice(`Viagem iniciada com ${started.vehicleCode}.`)
     } catch (reason) {
-      setError(problemMessage(reason))
+      setError(unlockMessage(reason))
     } finally {
       setBusy(false)
     }
@@ -138,7 +169,7 @@ export default function RidesPage() {
       setNotice(`Viagem com ${ended.vehicleCode} terminada. O veículo foi trancado.`)
       void getAvailableVehicles(selectedHub || undefined, selectedType || undefined).then(setVehicles).catch(() => undefined)
     } catch (reason) {
-      setError(problemMessage(reason))
+      setError(endTripMessage(reason))
     } finally {
       setBusy(false)
     }
@@ -199,7 +230,7 @@ export default function RidesPage() {
       </section>}
 
       {bookings.length > 0 && <section className="space-y-3">
-        <div><h2 className="text-lg font-semibold text-slate-900">Your reservations</h2><p className="mt-1 text-sm text-slate-500">Your reservation history.</p></div>
+        <div><h2 className="text-lg font-semibold text-slate-900">Your reservations</h2><p className="mt-1 text-sm text-slate-600">Your reservation history.</p></div>
         {bookings.map((booking) => {
           const begins = new Date(booking.startsAt).getTime()
           const canUnlock = booking.status === 'BOOKED' && now >= begins && now < begins + 15 * 60_000
@@ -211,17 +242,17 @@ export default function RidesPage() {
       </section>}
 
       {trips.length > 0 && <section className="space-y-3">
-        <div><h2 className="text-lg font-semibold text-slate-900">Trip history</h2><p className="mt-1 text-sm text-slate-500">Trips associated with your account.</p></div>
+        <div><h2 className="text-lg font-semibold text-slate-900">Trip history</h2><p className="mt-1 text-sm text-slate-600">Trips associated with your account.</p></div>
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="divide-y divide-slate-100">{trips.filter((item) => item.endedAt !== null).map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><p className="font-mono text-sm font-semibold text-slate-900">{item.vehicleCode}</p><p className="mt-1 text-xs text-slate-500">{new Date(item.startedAt).toLocaleString()} – {item.endedAt ? new Date(item.endedAt).toLocaleString() : ''}</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-600">Completed</span></article>)}</div></div>
       </section>}
 
       <section className="space-y-3">
-        <div className="flex items-end justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-900">Available now</h2><p className="mt-1 text-sm text-slate-500">Vehicles with enough battery and no active reservation.</p></div><span className="hidden items-center gap-1.5 text-xs text-slate-400 sm:flex"><Clock3 className="h-3.5 w-3.5" />Live fleet data</span></div>
+        <div className="flex items-end justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-900">Available now</h2><p className="mt-1 text-sm text-slate-600">Vehicles ready for a trip or reservation.</p></div><span className="hidden items-center gap-1.5 text-xs text-slate-600 sm:flex"><Clock3 className="h-3.5 w-3.5" />Current availability</span></div>
         {loading ? <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Finding available vehicles…</div> : vehicles.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center"><Bike className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-3 font-semibold text-slate-700">No vehicles match these filters</p><p className="mt-1 text-sm text-slate-500">Try another hub or vehicle type.</p></div> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {vehicles.map((vehicle) => <article key={vehicle.code} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
             <div className="flex items-start justify-between"><div className="grid h-11 w-11 place-items-center rounded-xl bg-sky-50 text-sky-700"><Bike className="h-5 w-5" /></div><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700">Available</span></div>
             <h3 className="mt-4 font-mono text-lg font-semibold text-slate-900">{vehicle.code}</h3><p className="mt-1 text-sm text-slate-500">{vehicleLabel(vehicle.type)}</p>
-            <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 text-xs text-slate-500"><span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" />{vehicle.hubCode ?? 'No hub'}</span><span>{vehicle.batteryLevel}% battery</span></div>
+            <div className="mt-4 flex items-center border-t border-slate-100 pt-4 text-xs text-slate-500"><span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" />{vehicle.hubCode ?? 'No hub'}</span></div>
             <div className="mt-4 grid grid-cols-2 gap-2"><button className={buttonClass} disabled={busy || Boolean(activeTrip)} onClick={() => rideNow(vehicle)}><Zap className="h-4 w-4" />{activeTrip ? 'Trip in progress' : 'Ride now'}</button><button className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-3 text-xs font-semibold text-sky-800 transition hover:bg-sky-100 disabled:opacity-50" disabled={busy || Boolean(activeTrip)} onClick={() => { setSelectedVehicle(vehicle); setNotice(null) }}>Book later</button></div>
           </article>)}
         </div>}

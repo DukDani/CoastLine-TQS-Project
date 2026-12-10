@@ -32,13 +32,13 @@ export default function OperationsPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (reportError = true) => {
     setLoading(true)
     try {
       setHubs(await getHubFleetStatus())
       setError(null)
     } catch (reason) {
-      setError(message(reason))
+      if (reportError) setError(message(reason))
     } finally {
       setLoading(false)
     }
@@ -56,7 +56,8 @@ export default function OperationsPage() {
 
   async function submitHub(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
     setBusy(true)
     setError(null)
     setNotice(null)
@@ -68,9 +69,9 @@ export default function OperationsPage() {
         longitude: Number(form.get('longitude')),
         capacity: Number(form.get('capacity')),
       })
-      event.currentTarget.reset()
+      formElement.reset()
       setNotice('Hub registado com sucesso.')
-      await refresh()
+      await refresh(false)
     } catch (reason) {
       setError(message(reason))
     } finally {
@@ -80,7 +81,8 @@ export default function OperationsPage() {
 
   async function submitVehicle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
     setBusy(true)
     setError(null)
     setNotice(null)
@@ -90,9 +92,9 @@ export default function OperationsPage() {
         type: String(form.get('type')) as VehicleType,
         hubCode: String(form.get('hubCode')),
       })
-      event.currentTarget.reset()
+      formElement.reset()
       setNotice('Veículo registado como disponível.')
-      await refresh()
+      await refresh(false)
     } catch (reason) {
       setError(message(reason))
     } finally {

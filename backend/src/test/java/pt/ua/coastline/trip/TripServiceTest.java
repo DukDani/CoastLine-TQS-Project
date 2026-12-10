@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -22,6 +25,13 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import pt.ua.coastline.hub.HubFullException;
+import pt.ua.coastline.hub.HubParkingService;
+import pt.ua.coastline.hub.HubSuggestion;
+import pt.ua.coastline.hub.OutsideHubException;
+import pt.ua.coastline.pass.NoValidPassException;
+import pt.ua.coastline.pass.Pass;
+import pt.ua.coastline.pass.PassWallet;
 import pt.ua.coastline.vehicle.Vehicle;
 import pt.ua.coastline.vehicle.VehicleNotFoundException;
 import pt.ua.coastline.vehicle.VehicleRepository;
@@ -40,11 +50,22 @@ class TripServiceTest {
     @Mock
     private TripRepository trips;
 
+    @Mock
+    private HubParkingService parking;
+
+    @Mock
+    private PassWallet wallet;
+
+    private final Pass dayPass = mock(Pass.class);
+
     private TripService service;
 
     @BeforeEach
     void setUp() {
-        service = new TripService(vehicles, trips, Clock.fixed(NOW, ZoneOffset.UTC), 15);
+        service = new TripService(vehicles, trips, parking, wallet, Clock.fixed(NOW, ZoneOffset.UTC), 15);
+        // most tests are about the vehicle, so the tourist holds a pass that covers the unlock (US2.1)
+        lenient().when(dayPass.getId()).thenReturn(7L);
+        lenient().when(wallet.useForUnlock(TOURIST, NOW)).thenReturn(dayPass);
     }
 
     private Vehicle vehicle(VehicleStatus status, int battery) {
@@ -71,6 +92,39 @@ class TripServiceTest {
         verify(trips).saveAndFlush(saved.capture());
         assertThat(saved.getValue().getUserEmail()).isEqualTo(TOURIST);
         verify(vehicles).recordStatusChange("UB-001", "AVAILABLE", "IN_USE", "TRANSITION", NOW);
+    }
+
+    @Test
+    void theTripRecordsThePassThatPaidForTheUnlock() {
+        when(vehicles.findByCodeForUpdate("UB-001")).thenReturn(Optional.of(vehicle(VehicleStatus.AVAILABLE, 80)));
+        when(trips.saveAndFlush(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.unlockNow(TOURIST, "UB-001");
+
+        ArgumentCaptor<Trip> saved = forClass(Trip.class);
+        verify(trips).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getPassId()).isEqualTo(7L);
+    }
+
+    @Test
+    void withoutAValidPassTheUnlockIsRefusedAndNothingChanges() {
+        Vehicle vehicle = vehicle(VehicleStatus.AVAILABLE, 80);
+        when(vehicles.findByCodeForUpdate("UB-001")).thenReturn(Optional.of(vehicle));
+        when(wallet.useForUnlock(TOURIST, NOW)).thenThrow(new NoValidPassException(TOURIST));
+
+        assertThatThrownBy(() -> service.unlockNow(TOURIST, "UB-001")).isInstanceOf(NoValidPassException.class);
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+        assertThat(vehicle.isLocked()).isTrue();
+        verify(trips, never()).saveAndFlush(any(Trip.class));
+        verify(vehicles, never()).recordStatusChange(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void aVehicleThatCannotBeUnlockedNeverTouchesThePass() {
+        when(vehicles.findByCodeForUpdate("UB-001")).thenReturn(Optional.of(vehicle(VehicleStatus.AVAILABLE, 14)));
+
+        assertThatThrownBy(() -> service.unlockNow(TOURIST, "UB-001")).isInstanceOf(VehicleNotAvailableException.class);
+        verify(wallet, never()).useForUnlock(any(), any());
     }
 
     @Test
@@ -197,7 +251,42 @@ class TripServiceTest {
         assertThat(result.endedAt()).isEqualTo(NOW);
         assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
         assertThat(vehicle.isLocked()).isTrue();
+        verify(parking).park(vehicle);
         verify(vehicles).recordStatusChange("UB-001", "IN_USE", "AVAILABLE", "TRANSITION", NOW);
+    }
+
+    @Test
+    void aTripOutsideAnyHubStaysActiveBR4() {
+        Trip trip = new Trip("UB-001", TOURIST, NOW.minusSeconds(600));
+        Vehicle vehicle = vehicle(VehicleStatus.IN_USE, 80);
+        vehicle.setLocked(false);
+        when(trips.findByIdForUpdate(7L)).thenReturn(Optional.of(trip));
+        when(vehicles.findByCodeForUpdate("UB-001")).thenReturn(Optional.of(vehicle));
+        doThrow(new OutsideHubException("UB-001", false)).when(parking).park(vehicle);
+
+        assertThatThrownBy(() -> service.finish(TOURIST, 7L)).isInstanceOf(OutsideHubException.class);
+
+        assertThat(trip.getEndedAt()).isNull();
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.IN_USE);
+        assertThat(vehicle.isLocked()).isFalse();
+        verify(vehicles, never()).recordStatusChange(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void aTripAtAFullHubStaysActiveBR3() {
+        Trip trip = new Trip("UB-001", TOURIST, NOW.minusSeconds(600));
+        Vehicle vehicle = vehicle(VehicleStatus.IN_USE, 80);
+        vehicle.setLocked(false);
+        when(trips.findByIdForUpdate(7L)).thenReturn(Optional.of(trip));
+        when(vehicles.findByCodeForUpdate("UB-001")).thenReturn(Optional.of(vehicle));
+        doThrow(new HubFullException("HUB-CENTRO", new HubSuggestion("HUB-PRAIA", "Praia", 500)))
+                .when(parking).park(vehicle);
+
+        assertThatThrownBy(() -> service.finish(TOURIST, 7L)).isInstanceOf(HubFullException.class);
+
+        assertThat(trip.getEndedAt()).isNull();
+        assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.IN_USE);
+        assertThat(vehicle.isLocked()).isFalse();
     }
 
     @Test
@@ -246,6 +335,27 @@ class TripServiceTest {
 
         assertThatThrownBy(() -> service.finish(TOURIST, 7L)).isInstanceOf(TripAlreadyEndedException.class);
         verify(vehicles, never()).findByCodeForUpdate(any());
+    }
+
+    @Test
+    void aTouristGetsTheirOwnTrip() {
+        when(trips.findById(7L)).thenReturn(Optional.of(new Trip("UB-001", TOURIST, NOW.minusSeconds(600))));
+
+        assertThat(service.get(TOURIST, 7L).vehicleCode()).isEqualTo("UB-001");
+    }
+
+    @Test
+    void anotherTouristsTripIsRefused() {
+        when(trips.findById(7L)).thenReturn(Optional.of(new Trip("UB-001", "rui@example.com", NOW.minusSeconds(600))));
+
+        assertThatThrownBy(() -> service.get(TOURIST, 7L)).isInstanceOf(NotYourTripException.class);
+    }
+
+    @Test
+    void anUnknownTripCannotBeRead() {
+        when(trips.findById(7L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.get(TOURIST, 7L)).isInstanceOf(TripNotFoundException.class);
     }
 
     @Test

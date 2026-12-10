@@ -38,6 +38,10 @@ services:
       JWT_SECRET: ${JWT_SECRET:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-sandbox}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      # shown by /actuator/info; the deploy job sets it to the deployed commit (CL-159)
+      GIT_COMMIT: ${GIT_COMMIT:-unknown}
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health || exit 1"]
       interval: 10s
@@ -63,6 +67,14 @@ services:
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-coastline}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-coastline}
       SIM_INTERVAL_MS: ${SIM_INTERVAL_MS:-2000}
+      GIT_COMMIT: ${GIT_COMMIT:-unknown}
+    # CL-159: UP while the simulator runs and reaches the broker
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
     depends_on:
       rabbitmq:
         condition: service_healthy

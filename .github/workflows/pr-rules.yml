@@ -3,7 +3,8 @@ name: PR rules
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review, review_requested, review_request_removed]
-    branches: [main]
+    # Feature branches go into Dev; Dev goes into main through a release pull request.
+    branches: [main, Dev]
 
 permissions:
   contents: read
@@ -26,6 +27,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           BRANCH: ${{ github.head_ref }}
+          BASE: ${{ github.base_ref }}
           TITLE: ${{ github.event.pull_request.title }}
           BODY: ${{ github.event.pull_request.body }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -38,12 +40,18 @@ jobs:
           title_re='^CL-[0-9]+: .+'
           commit_re='^(CL-[0-9]+: .+|Revert .+)'
 
-          [[ "$BRANCH" =~ $branch_re ]] || err "Branch '$BRANCH' must be named <JIRA-KEY>-short-description (e.g. CL-12-book-vehicle)."
-          [[ "$TITLE" =~ $title_re ]]   || err "PR title must start with the Jira key (e.g. 'CL-12: Book a vehicle'). Got: $TITLE"
-
+          release_re='^Release: .+'
           body=$(printf '%s' "$BODY" | tr -d '\r')
-          grep -Eq '^Jira: CL-[0-9]+' <<<"$body" \
-            || err "PR body: fill in the 'Jira: CL-<n>' line of the template."
+
+          # The release pull request from Dev into main carries many issues, so it has no single Jira key.
+          if [[ "$BRANCH" == "Dev" && "$BASE" == "main" ]]; then
+            [[ "$TITLE" =~ $release_re ]] || err "A pull request from Dev into main is a release: title it 'Release: <iteration>'. Got: $TITLE"
+          else
+            [[ "$BRANCH" =~ $branch_re ]] || err "Branch '$BRANCH' must be named <JIRA-KEY>-short-description (e.g. CL-12-book-vehicle)."
+            [[ "$TITLE" =~ $title_re ]]   || err "PR title must start with the Jira key (e.g. 'CL-12: Book a vehicle'). Got: $TITLE"
+            grep -Eq '^Jira: CL-[0-9]+' <<<"$body" \
+              || err "PR body: fill in the 'Jira: CL-<n>' line of the template."
+          fi
           grep -Eq '^- \[[xX]\] (No AI used|AI assisted)' <<<"$body" \
             || err "PR body: tick 'No AI used' or 'AI assisted' in the AI usage section."
 

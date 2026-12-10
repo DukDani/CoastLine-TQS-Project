@@ -26,7 +26,8 @@ class VehicleAvailabilityServiceTest {
                 .thenReturn(List.of(
                         new Vehicle("EB-001", VehicleType.E_BIKE, "HUB-CENTRO"),
                         new Vehicle("ES-001", VehicleType.E_SCOOTER, "HUB-CENTRO"),
-                        new Vehicle("EB-003", VehicleType.E_BIKE, "HUB-PRAIA")));
+                        new Vehicle("EB-003", VehicleType.E_BIKE, "HUB-PRAIA"),
+                        vehicleWithFault("EB-004", "HUB-CENTRO")));
     }
 
     @Test
@@ -38,25 +39,25 @@ class VehicleAvailabilityServiceTest {
 
     @Test
     void withoutFiltersReturnsEveryAvailableVehicle() {
-        assertThat(service.findAvailable(null, null)).extracting(VehicleDto::code)
+        assertThat(service.findAvailable(null, null)).extracting(ReservableVehicleDto::code)
                 .containsExactly("EB-001", "ES-001", "EB-003");
     }
 
     @Test
     void filtersByHub() {
-        assertThat(service.findAvailable("HUB-PRAIA", null)).extracting(VehicleDto::code)
+        assertThat(service.findAvailable("HUB-PRAIA", null)).extracting(ReservableVehicleDto::code)
                 .containsExactly("EB-003");
     }
 
     @Test
     void filtersByType() {
-        assertThat(service.findAvailable(null, VehicleType.E_SCOOTER)).extracting(VehicleDto::code)
+        assertThat(service.findAvailable(null, VehicleType.E_SCOOTER)).extracting(ReservableVehicleDto::code)
                 .containsExactly("ES-001");
     }
 
     @Test
     void filtersByHubAndType() {
-        assertThat(service.findAvailable("HUB-CENTRO", VehicleType.E_BIKE)).extracting(VehicleDto::code)
+        assertThat(service.findAvailable("HUB-CENTRO", VehicleType.E_BIKE)).extracting(ReservableVehicleDto::code)
                 .containsExactly("EB-001");
     }
 
@@ -68,5 +69,11 @@ class VehicleAvailabilityServiceTest {
     @Test
     void unknownHubGivesAnEmptyList() {
         assertThat(service.findAvailable("HUB-NAO-EXISTE", null)).isEmpty();
+    }
+
+    private static Vehicle vehicleWithFault(String code, String hub) {
+        Vehicle vehicle = new Vehicle(code, VehicleType.E_BIKE, hub);
+        vehicle.setFault("brake sensor fault");
+        return vehicle;
     }
 }

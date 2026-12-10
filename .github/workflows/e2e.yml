@@ -7,7 +7,7 @@ on:
   schedule:
     - cron: "17 3 * * *"
   pull_request:
-    branches: [main]
+    branches: [main, Dev]
     paths:
       - "e2e/**"
       - ".github/workflows/e2e.yml"
@@ -29,14 +29,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The same stack as the deployment (web UI on one port, proxying /api), with a throwaway signing key.
+      # The same stack as the deployment (web UI on one port, proxying /api), with a throwaway signing key and a
+      # throwaway first admin, which the operator test logs in as (US1.2).
       - name: Start the stack
         run: |
           export JWT_SECRET="$(openssl rand -hex 32)"
+          export ADMIN_EMAIL="e2e.admin@example.com"
+          export ADMIN_PASSWORD="$(openssl rand -hex 16)"
+          echo "::add-mask::$ADMIN_PASSWORD"
+          echo "E2E_ADMIN_EMAIL=$ADMIN_EMAIL" >> "$GITHUB_ENV"
+          echo "E2E_ADMIN_PASSWORD=$ADMIN_PASSWORD" >> "$GITHUB_ENV"
           docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --wait
 
       - name: Wait for the web UI and the API behind it
-        run: curl --fail --silent --retry 30 --retry-delay 2 --retry-connrefused "http://localhost:${FRONTEND_PORT}/api/vehicles" > /dev/null
+        run: curl --fail --silent --retry 30 --retry-delay 2 --retry-connrefused "http://localhost:${FRONTEND_PORT}/api/vehicles/available" > /dev/null
 
       - uses: actions/setup-node@v4
         with:
