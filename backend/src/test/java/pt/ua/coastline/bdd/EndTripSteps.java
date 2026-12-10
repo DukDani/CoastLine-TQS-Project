@@ -32,7 +32,7 @@ import pt.ua.coastline.vehicle.VehicleRepository;
 import pt.ua.coastline.vehicle.VehicleType;
 
 /**
- * Steps for end_trip_at_hub.feature (CL-45), also used by season_calendar_and_zone_caps.feature (CL-47). Test hubs are placed far from the town's real ones, and a vehicle's
+ * Steps for end_trip_at_hub.feature (CL-45), also used by zone_caps.feature (CL-47). Test hubs are placed far from the town's real ones, and a vehicle's
  * position is set in metres north of a hub (1 degree of latitude = 111,194.93 m on the sphere the application uses).
  * Tourists start their trips through the API. Hubs, vehicles and trips created here are removed after each scenario.
  * "vehicle ... should be in state ..." comes from {@link LifecycleSteps}, "tourist ... has an active trip" from

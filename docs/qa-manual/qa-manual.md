@@ -226,7 +226,7 @@ I1 baseline (`main` at the walking skeleton and the I1 report), are below. All t
 - **Access-control tests.** Every protected endpoint has a web-slice test for 401 without a token and 403 for each
   role that must be refused, plus Gherkin scenarios that check the same rules end to end (`user_roles.feature`,
   CL-40, logs in through the API; `hub_vehicle_registration.feature`, `kpis.feature` and
-  `season_calendar_and_zone_caps.feature` cover registration, the KPI report and the seasonal rules).
+  `season_calendar.feature` and `zone_caps.feature` cover registration, the KPI report and the seasonal rules).
 - **Data and AI.** Only synthetic data in tests and in prompts sent to AI tools (section 6.1).
 - **Open items.** A threat analysis is still open.
 
@@ -357,7 +357,7 @@ The deploy job prints the last 200 lines of every service when a deployment fail
   `SeasonPeriodServiceTest`, `ZoneCapsTest`, `ZoneServiceTest`, `HubZoneServiceTest`, `HubParkingServiceTest`
   (unit); the controller tests for 401/403/400/404/409 through the real security rules; `SeasonCalendarIT`,
   `SeasonPeriodServiceIT`, `ZoneRepositoryIT`, `ZoneServiceIT`, `HubParkingIT` (PostgreSQL); and
-  `season_calendar_and_zone_caps.feature` (acceptance criteria). Maintenance SLA deadlines (BR14) still use their
+  `season_calendar.feature` and `zone_caps.feature` (acceptance criteria). Maintenance SLA deadlines (BR14) still use their
   own configured high season, not this calendar.
 - **US8.1 KPI report.** `/api/kpis?from=YYYY-MM-DD&to=YYYY-MM-DD&season=CUSTOM` returns fleet-time
   utilization and availability, completed trips per day, average completed maintenance time, and the SLO

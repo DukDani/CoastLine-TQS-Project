@@ -25,7 +25,7 @@ import pt.ua.coastline.season.SeasonPeriodRepository;
 import pt.ua.coastline.zone.ZoneRepository;
 
 /**
- * Steps for season_calendar_and_zone_caps.feature (CL-47). The municipality manager acts through the API with a
+ * Steps for season_calendar.feature and zone_caps.feature (CL-47). The municipality manager acts through the API with a
  * token for that role. Periods and zones created here are removed after each scenario; the hubs, vehicles and trips
  * come from {@link EndTripSteps}, "today is in ... season" from {@link PassSteps}. The zone is removed after the hubs
  * that point at it ({@code order = 1} runs after the default after-hooks).
