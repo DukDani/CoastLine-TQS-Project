@@ -313,6 +313,16 @@ deployment view of the Product Specification.
 - **No weakened tests.** A test is never disabled, skipped or deleted to make a build pass; `@Disabled` needs a
   linked Jira issue.
 - **Synthetic data.** Fictional hubs and vehicle codes only; test accounts use `example.com` addresses.
+- **Representative data (CL-21).** The deployed MVP adds a synthetic seed (`db/seed`, loaded only by
+  `docker-compose.prod.yml`): 12 hubs, 200 vehicles, 800 tourists and 7 staff accounts on `example.test`, and trips,
+  passes, bookings, repairs and status history since 1 April 2026, busier in high season. Its accounts have no
+  usable password. `RepresentativeDataIT` runs it on its own PostgreSQL and checks:
+  - the counts and that every hub and zone (BR3) still has room;
+  - unbroken status histories that end in each vehicle's status, and no overlapping trips;
+  - a valid pass for each trip, and the BR14 SLAs;
+  - higher KPIs in high season than in low season;
+  - no usable credential, and no change when it runs a second time.
+  The other integration tests keep the small seed of the versioned migrations.
 
 ## Test management and reporting
 

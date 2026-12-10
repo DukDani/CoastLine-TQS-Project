@@ -127,6 +127,26 @@ and the backend are not published. Credentials live only in `~/coastline/.env` o
 `JWT_SECRET` (generate it once with `openssl rand -hex 32`) and the first admin's `ADMIN_EMAIL` and
 `ADMIN_PASSWORD`.
 
+### Representative data (CL-21)
+
+The deployed app also gets the synthetic, fictional data in
+[`db/seed`](backend/src/main/resources/db/seed/R__seed_representative_data.sql): `docker-compose.prod.yml` adds
+`classpath:db/seed` to `SPRING_FLYWAY_LOCATIONS`. Tests and the plain `docker compose up` keep only the small seed
+of the versioned migrations (4 hubs, 10 vehicles).
+
+| What | Seeded |
+|---|---|
+| Hubs and vehicles | 12 hubs (2 more in the beach zone) and 200 vehicles of the four types; the beach zone stays under its low-season cap |
+| Accounts | 800 tourists and 7 staff accounts (`seed.*@example.test`); none can log in, as their password hash is not a BCrypt hash |
+| History since 1 April 2026 | About 38,000 trips, each with the pass it used (all four products, priced by the season of the day) and some booked first; about 1,100 repairs with closed tickets on the BR14 SLA, some breached; the status history of every vehicle, so the KPIs have data |
+| Today | A few vehicles in use, reserved, in maintenance (open tickets) or retired, with the matching trip, booking or ticket |
+
+There are about 250 trips a day in high season and 50 in low season, more at the town festival. The script seeds
+once: on a database that already has its hubs it does nothing, and a vehicle code registered by hand is skipped.
+`RepresentativeDataIT` checks the counts, that the data agrees with the business rules and with itself, the KPIs
+it gives, that it holds no credential and that running it again adds nothing. To get it locally, start the stack
+with `docker-compose.prod.yml` as well.
+
 ### Accounts, access tokens and roles (US1.1, US1.2)
 
 | Endpoint | What it does |
