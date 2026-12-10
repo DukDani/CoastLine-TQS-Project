@@ -25,7 +25,7 @@ export default function AuthCard({ title, subtitle, children, footer }: {
           <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
           <div className="mt-6">{children}</div>
         </div>
-        <p className="mt-5 text-center text-sm text-slate-500">{footer}</p>
+        <p className="mt-5 text-center text-sm text-slate-600">{footer}</p>
       </div>
     </div>
   )

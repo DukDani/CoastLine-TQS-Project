@@ -167,7 +167,7 @@ export default function PassesPage() {
       )}
 
       <section aria-label="Today's offers" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {offers === null && !error && <p className="text-sm text-slate-500">Loading today's prices…</p>}
+        {offers === null && !error && <p className="text-sm text-slate-600">Loading today's prices…</p>}
         {offers?.offers.map((offer) => (
           <article key={offer.product} data-testid={`offer-${offer.product}`} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="grid h-11 w-11 place-items-center rounded-xl bg-sky-50 text-sky-700">
@@ -189,7 +189,7 @@ export default function PassesPage() {
         <section aria-labelledby="your-passes" className="space-y-3">
           <div>
             <h2 id="your-passes" className="text-lg font-semibold text-slate-900">Your passes</h2>
-            <p className="mt-1 text-sm text-slate-500">Each unlock uses your active pass first, then the oldest one not started yet.</p>
+            <p className="mt-1 text-sm text-slate-600">Each unlock uses your active pass first, then the oldest one not started yet.</p>
           </div>
           {passes.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">You have no passes yet.</div>

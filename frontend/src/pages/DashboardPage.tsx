@@ -62,7 +62,7 @@ export default function DashboardPage() {
   }, [])
 
   if (error) return <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>
-  if (!dashboard) return <p className="text-sm text-slate-500">Loading your dashboard…</p>
+  if (!dashboard) return <p className="text-sm text-slate-600">Loading your dashboard…</p>
 
   const { activeTrip, pastTrips, currentPass, charges, totalChargedCents } = dashboard
 
@@ -70,7 +70,7 @@ export default function DashboardPage() {
     <section className="space-y-6">
       <header>
         <h1 className="text-2xl font-semibold text-slate-900">My dashboard</h1>
-        <p className="mt-1 text-sm text-slate-500">Your trips, passes and what you have been charged.</p>
+        <p className="mt-1 text-sm text-slate-600">Your trips, passes and what you have been charged.</p>
       </header>
 
       <div className="grid gap-4 md:grid-cols-3">

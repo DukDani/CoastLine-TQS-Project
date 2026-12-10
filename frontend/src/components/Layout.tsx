@@ -13,7 +13,7 @@ function AccountMenu() {
     return (
       <div className="ml-3 flex items-center gap-2 text-xs font-semibold">
         <Link to="/login" className="rounded-full px-3 py-1.5 text-slate-600 hover:bg-slate-100">Log in</Link>
-        <Link to="/signup" className="rounded-full bg-sky-600 px-3 py-1.5 text-white hover:bg-sky-700">Sign up</Link>
+        <Link to="/signup" className="rounded-full bg-sky-700 px-3 py-1.5 text-white hover:bg-sky-800">Sign up</Link>
       </div>
     )
   }
@@ -56,7 +56,7 @@ export default function Layout() {
         </div>
 
         <div className="px-4 pt-8">
-          <p className="px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Workspace</p>
+          <p className="px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Workspace</p>
           <nav className="mt-3 space-y-1" aria-label="Main navigation">
             {(!account || canOperateFleet(account)) && <NavLink to="/" end className={navLinkClass}>
               <Bike className="h-4 w-4" aria-hidden="true" />
@@ -130,7 +130,7 @@ export default function Layout() {
             </div>
             <p className="mt-2 text-[11px] leading-5 text-slate-400">Telemetry and vehicle operations are available.</p>
           </div>
-          <p className="px-1 pt-4 text-[10px] text-slate-600">CoastLine · Operations console</p>
+          <p className="px-1 pt-4 text-[10px] text-slate-400">CoastLine · Operations console</p>
         </div>
       </aside>
 
@@ -184,7 +184,7 @@ export default function Layout() {
         <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-9 lg:py-9">
           <Outlet />
           {pathname === '/' && (
-            <footer className="mt-8 border-t border-slate-200/80 pt-4 text-[11px] text-slate-400">
+            <footer className="mt-8 border-t border-slate-200/80 pt-4 text-[11px] text-slate-600">
               Fleet data refreshes automatically.
             </footer>
           )}
