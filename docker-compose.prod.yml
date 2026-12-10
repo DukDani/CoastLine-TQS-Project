@@ -5,6 +5,14 @@
 # Only the web UI is published; it proxies /api and Swagger UI to the backend.
 # Needs Docker Compose 2.24+ (!reset / !override).
 
+# CL-159: every container's log rotates (5 files of 10 MB), so `docker logs` keeps recent history without
+# filling the VM's disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
 
   frontend:
@@ -18,7 +26,14 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    # CL-159: nginx answers and serves the web UI
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/nginx-health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
     restart: unless-stopped
+    logging: *logging
 
   backend:
     ports: !reset []
@@ -26,14 +41,18 @@ services:
       # CL-21: the deployed MVP also gets the representative synthetic data in db/seed (seeded once)
       SPRING_FLYWAY_LOCATIONS: classpath:db/migration,classpath:db/seed
     restart: unless-stopped
+    logging: *logging
 
   simulator:
     restart: unless-stopped
+    logging: *logging
 
   database:
     ports: !reset []
     restart: unless-stopped
+    logging: *logging
 
   rabbitmq:
     ports: !reset []
     restart: unless-stopped
+    logging: *logging

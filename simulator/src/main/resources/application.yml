@@ -1,13 +1,35 @@
 spring:
   application:
     name: coastline-simulator
-  main:
-    web-application-type: none
+
   rabbitmq:
     host: ${SPRING_RABBITMQ_HOST:localhost}
     port: ${SPRING_RABBITMQ_PORT:5672}
     username: ${SPRING_RABBITMQ_USERNAME:guest}
     password: ${SPRING_RABBITMQ_PASSWORD:guest}
+
+# CL-159: a small web server only for the actuator health check that Docker Compose uses. The simulator has no API,
+# and the port is not published.
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: CoastLine fleet simulator
+    commit: ${GIT_COMMIT:unknown}
 
 sim:
   enabled: ${SIM_ENABLED:true}

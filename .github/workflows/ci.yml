@@ -218,10 +218,16 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build and (re)start the stack
+        env:
+          GIT_COMMIT: ${{ github.sha }}
         run: docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml --env-file "$HOME/coastline/.env" up -d --build --remove-orphans --wait --wait-timeout 300
 
       - name: Smoke test through the public entry point
-        run: docker exec coastline-frontend wget -qO- http://127.0.0.1/api/vehicles/available > /dev/null
+        run: |
+          docker exec coastline-frontend wget -qO- http://127.0.0.1/api/vehicles/available > /dev/null
+          # CL-159: health is UP and the deployed commit is the one this run built
+          docker exec coastline-frontend wget -qO- http://127.0.0.1/actuator/health | grep -q '"status":"UP"'
+          docker exec coastline-frontend wget -qO- http://127.0.0.1/actuator/info | grep -q "${{ github.sha }}"
 
       - name: Show container logs
         if: failure()

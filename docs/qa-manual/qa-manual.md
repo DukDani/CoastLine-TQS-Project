@@ -34,6 +34,7 @@ are matched with the course checklist.
 | Q2 | Quality gate on new code that blocks the merge (**partial**) | The "Sonar way" gate on new code turns the CI check red when it fails. GitHub does not block the merge because `main` is not protected; the team rule is that no pull request is merged with a red check | Section "Static analysis and quality gate" |
 | to map | Coverage | JaCoCo, unit and integration data merged into one report | `backend/pom.xml`, CI artifact `backend-test-results` |
 | to map | Dependency hygiene | Dependabot for Maven, npm, Docker and GitHub Actions | `.github/dependabot.yml` |
+| to map | Basic observability | Health checks for every container, `/actuator/health` and `/actuator/info` on the deployed app (with the deployed commit), Prometheus metrics inside the VM, rotated logs without personal data | Section "Observability", `docker-compose.yml`, `docker-compose.prod.yml`, `frontend/nginx.conf`, `ObservabilityIT.java` |
 | to map | Peer code review | Pull request template, at least one other approval, squash merge | `.github/pull_request_template.md`, `CONTRIBUTING.md` |
 | to map | Traceability of requirements | Business rules `BR1`..`BR14` are tags on Gherkin scenarios and tests | Section 2.3 |
 | to map | AI policy and agent instructions | Single instruction file shared by humans and agents | `AGENTS.md`, section 6 |
@@ -271,6 +272,54 @@ shown on the pull request. The README shows the CI badge for `main`.
 
 Continuous deployment to the team environment is planned for I3 and will be described here and in the
 deployment view of the Product Specification.
+
+## Observability
+
+Basic observability of the deployed stack (CL-159): anyone on the team can check that it is up, which version
+runs, how it performs and what it logged. Dashboards and alerts (Prometheus server, Grafana) are not set up
+(course practice D6).
+
+**Health.** Docker Compose checks every container, and the deployment waits for them (`up --wait`):
+
+| Container | Health check |
+|---|---|
+| backend | `GET /actuator/health`: UP only while PostgreSQL and RabbitMQ answer too |
+| simulator | `GET /actuator/health` on its own internal port: UP while it reaches RabbitMQ |
+| database | `pg_isready` |
+| rabbitmq | `rabbitmq-diagnostics ping` |
+| frontend (deployed) | `GET /nginx-health`: nginx serves the built web UI (not logged) |
+
+`docker ps` shows each container as `healthy` or `unhealthy`. The backend also has the Kubernetes-style
+`/actuator/health/liveness` and `/actuator/health/readiness`.
+
+**Endpoints.** The backend exposes only three actuator endpoints. The others (`env`, `beans`, `heapdump`, ...)
+answer 404, which `ObservabilityIT` checks.
+
+| Endpoint | What it shows | Where it answers |
+|---|---|---|
+| `/actuator/health` | `{"status":"UP"}` or `DOWN`, without details | Public, through nginx: `http://<host>/actuator/health` |
+| `/actuator/info` | Application name, deployed commit (`GIT_COMMIT`, set by the deploy job), build version and time | Public, through nginx |
+| `/actuator/prometheus` | All metrics in Prometheus format: request histograms (`http_server_requests_seconds`, used for booking latency and the 5xx rate), `coastline_telemetry_lag_seconds`, JVM memory and threads, database pool (`hikaricp_*`), RabbitMQ | Inside the VM only: `docker exec coastline-frontend wget -qO- http://backend:8080/actuator/prometheus` |
+
+The metrics are not public because they describe the internals of the service. The SLO values the
+municipality manager needs are already on the KPI page (US8.1). After each deployment the CI deploy job checks
+that `/actuator/health` is UP and that `/actuator/info` names the commit it has just built.
+
+**Logs.** The backend and the simulator log in Spring Boot's default console format (time, level, thread,
+logger, message); nginx logs one line per request with time, method, path, status, size and duration (pages of the web UI show as `/index.html`). Logs
+contain no secrets, tokens or personal data: log messages name vehicles and counts, never accounts (the admin
+bootstrap says only that the account from `ADMIN_EMAIL` exists), and the nginx access log leaves out the
+client's IP address, user agent and query string. nginx's own error log may still name a client IP when a
+request fails at the proxy. On the deployed VM, Docker keeps each container's log, rotated at five files of
+10 MB:
+
+```bash
+docker compose -p coastline logs --tail 200 backend           # last lines of one service
+docker compose -p coastline logs -f --since 10m backend simulator  # follow two services
+docker ps --format '{{.Names}} {{.Status}}'                    # health of every container
+```
+
+The deploy job prints the last 200 lines of every service when a deployment fails.
 
 # Test strategy
 
