@@ -24,6 +24,9 @@ class TripRulesIT {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private TripRulesRepository repository;
+
     @Test
     void theSeedFollowsScenarioS4() {
         TripRulesDto rules = service.rules();
@@ -38,6 +41,8 @@ class TripRulesIT {
     @Test
     void aChangeIsStored() {
         service.change(new TripRulesRequest(90, 20));
+        // JPA keeps the change in memory until it flushes; the SQL read below needs it in the table
+        repository.flush();
 
         assertThat(service.maxTripMinutes()).isEqualTo(90);
         assertThat(jdbc.queryForObject("select default_speed_limit_kmh from trip_rules", Integer.class)).isEqualTo(20);
