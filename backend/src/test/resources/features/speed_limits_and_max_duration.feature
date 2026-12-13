@@ -8,6 +8,7 @@ Feature: Zone speed limits and maximum trip duration
   # Limits are whole km/h from 5 to 25 (25 km/h is the legal top speed of shared e-bikes and e-scooters).
   # BR5 a trip may last the maximum duration (120 minutes unless the manager changes it, from 30 to 480); a trip
   # that runs more than 5 minutes past it is charged EUR 0.20 for every minute beyond the maximum.
+  # A trip keeps the maximum in force when it ended, so a later change never alters a charge already made.
   # Seed data: the old town is limited to 10 km/h and the beach (the promenade) to 15 km/h; other roads to 25 km/h.
   # Anyone can read the rules, so tourists know them before riding; only the municipality manager or an admin
   # changes them. Out of scope here: the vehicles slowing down on their own (the fleet firmware).
@@ -51,6 +52,13 @@ Feature: Zone speed limits and maximum trip duration
     And tourist "eva.regras@example.com" rode vehicle "SL-001" for 100 minutes yesterday
     When tourist "eva.regras@example.com" opens the dashboard
     Then the past trip on vehicle "SL-001" lasted 100 minutes and cost 2.00
+
+  @BR5
+  Scenario: Changing the maximum does not change the overtime of trips that have ended
+    Given tourist "eva.regras@example.com" rode vehicle "SL-001" for 100 minutes yesterday
+    When the municipality manager sets other roads to 25 km/h and the maximum trip duration to 90 minutes
+    And tourist "eva.regras@example.com" opens the dashboard
+    Then the past trip on vehicle "SL-001" lasted 100 minutes and cost 0.00
 
   @BR5
   Scenario Outline: A maximum trip duration outside 30 to 480 minutes is refused
