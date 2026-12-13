@@ -233,7 +233,7 @@ Payments go through a port with two adapters, chosen by `PAYMENT_PROVIDER`:
 | `PUT /api/zones/{zone}/hubs/{hub}`, `DELETE ...` | Municipality manager, admin | Puts a hub into the zone (moving it from any other) or takes it out |
 | `PUT /api/zones/{code}/speed-limit` | Municipality manager, admin | The zone's own speed limit, 5 to 25 km/h (BR12); body: `{"speedLimitKmh":15}`, or `null` to follow the limit for other roads (US4.2) |
 | `GET /api/rules` | Public | The maximum trip duration (BR5), the speed limit for other roads and the limit that applies in each zone (BR12) |
-| `PUT /api/rules` | Municipality manager, admin | Changes them; body: `{"maxTripDurationMinutes":120,"defaultSpeedLimitKmh":25}` (30 to 480 minutes, 5 to 25 km/h). Overtime on the tourist dashboard follows the new maximum at once |
+| `PUT /api/rules` | Municipality manager, admin | Changes them; body: `{"maxTripDurationMinutes":120,"defaultSpeedLimitKmh":25}` (30 to 480 minutes, 5 to 25 km/h). A trip keeps the maximum in force when it ends, so a change applies to trips that end afterwards and never alters an overtime charge already made |
 
 Periods cannot overlap, both of their days are included, and a day outside every period is `LOW`, so every date has
 exactly one season (BR8); the database refuses an overlap too. Each zone has a vehicle cap for every season. A trip

@@ -44,14 +44,31 @@ public class OvertimePolicy {
         return (seconds + 59) / 60;
     }
 
-    /** Minutes that are charged as overtime: none within the maximum and its grace period. */
+    /** Minutes charged as overtime under the current maximum: none within it and its grace period. */
     public long overtimeMinutes(Duration duration) {
-        long max = maxMinutes.getAsInt();
+        return overtimeMinutes(duration, null);
+    }
+
+    /**
+     * Minutes charged as overtime under the maximum a trip recorded when it ended (BR5), or the current one when it
+     * recorded none (a trip still going, or one that ended before the maximum was kept).
+     */
+    public long overtimeMinutes(Duration duration, Integer recordedMaxMinutes) {
+        long max = recordedMaxMinutes != null ? recordedMaxMinutes : maxMinutes.getAsInt();
         long minutes = minutes(duration);
         return minutes > max + graceMinutes ? minutes - max : 0;
     }
 
     public long overtimeCents(Duration duration) {
-        return overtimeMinutes(duration) * centsPerMinute;
+        return overtimeCents(duration, null);
+    }
+
+    public long overtimeCents(Duration duration, Integer recordedMaxMinutes) {
+        return overtimeMinutes(duration, recordedMaxMinutes) * centsPerMinute;
+    }
+
+    /** The maximum in force now, which a trip keeps when it ends. */
+    public int currentMaxMinutes() {
+        return maxMinutes.getAsInt();
     }
 }

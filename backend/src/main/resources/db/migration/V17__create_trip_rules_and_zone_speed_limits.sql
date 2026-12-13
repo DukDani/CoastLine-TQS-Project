@@ -14,5 +14,9 @@ CREATE TABLE trip_rules (
 -- Scenario S4 and the story's example: promenade (the beach zone) 15 km/h, old town 10 km/h, other roads 25 km/h;
 -- trips may last 120 minutes (BR5).
 INSERT INTO trip_rules (id, max_trip_minutes, default_speed_limit_kmh) VALUES (1, 120, 25);
+
+-- BR5: a trip keeps the maximum in force when it ended, so a later change never alters its overtime. Trips that
+-- ended before this column existed have none and use the current maximum.
+ALTER TABLE trip ADD COLUMN max_trip_minutes INTEGER;
 UPDATE zone SET speed_limit_kmh = 10 WHERE code = 'OLD-TOWN';
 UPDATE zone SET speed_limit_kmh = 15 WHERE code = 'BEACH';

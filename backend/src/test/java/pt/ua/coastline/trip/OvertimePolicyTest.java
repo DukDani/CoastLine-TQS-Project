@@ -60,4 +60,15 @@ class OvertimePolicyTest {
         assertThat(fromRules.overtimeCents(Duration.ofMinutes(100))).isZero();
         assertThat(fromRules.overtimeCents(Duration.ofMinutes(100))).isEqualTo(200);
     }
+
+    @Test
+    void aTripKeepsTheMaximumInForceWhenItEndedBR5() {
+        TripRulesService rules = mock(TripRulesService.class);
+        when(rules.maxTripMinutes()).thenReturn(90);
+        OvertimePolicy policy = new OvertimePolicy(rules, 5, 20);
+
+        assertThat(policy.overtimeCents(Duration.ofMinutes(100), 120)).isZero();
+        assertThat(policy.overtimeCents(Duration.ofMinutes(100), null)).isEqualTo(200);
+        assertThat(policy.currentMaxMinutes()).isEqualTo(90);
+    }
 }
