@@ -13,6 +13,8 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
 
     boolean existsByUserEmailAndEndedAtIsNull(String userEmail);
 
+    boolean existsByPassIdAndEndedAtIsNull(Long passId);
+
     List<Trip> findByVehicleCode(String vehicleCode);
 
     List<Trip> findByUserEmailOrderByStartedAtDesc(String userEmail);

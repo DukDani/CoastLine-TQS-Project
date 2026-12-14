@@ -18,6 +18,7 @@ Feature: Deposit hold and overtime charges
   @BR7 @TEST_CL-190
   Scenario: The first unlock of a pass holds a EUR 20 deposit on its card
     Given tourist "ines.caucao@example.com" has bought a DAY pass with card "pm_card_visa"
+    And vehicle "OT-001" is AVAILABLE with battery 80 %
     When tourist "ines.caucao@example.com" unlocks vehicle "OT-001" with what they bought
     Then the unlock is accepted
     And a deposit of 20.00 is HELD for tourist "ines.caucao@example.com"
@@ -26,6 +27,7 @@ Feature: Deposit hold and overtime charges
   Scenario: Later unlocks with the same pass hold no second deposit
     Given tourist "ines.caucao@example.com" has bought a DAY pass with card "pm_card_visa"
     And tourist "ines.caucao@example.com" unlocked vehicle "OT-001" with what they bought and ended the trip at hub "HUB-OT"
+    And vehicle "OT-002" is AVAILABLE with battery 80 %
     When tourist "ines.caucao@example.com" unlocks vehicle "OT-002" with what they bought
     Then the unlock is accepted
     And tourist "ines.caucao@example.com" has 1 deposit

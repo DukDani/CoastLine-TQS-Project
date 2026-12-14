@@ -1,6 +1,7 @@
 package pt.ua.coastline.trip;
 
 import java.time.Duration;
+import java.time.Instant;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -33,11 +34,37 @@ public class OvertimePolicy {
 
     /** Minutes that are charged as overtime: none within the maximum and its grace period. */
     public long overtimeMinutes(Duration duration) {
-        long minutes = minutes(duration);
-        return minutes > maxMinutes + graceMinutes ? minutes - maxMinutes : 0;
+        return overtimeMinutes(duration, Duration.ofMinutes(maxMinutes));
     }
 
     public long overtimeCents(Duration duration) {
         return overtimeMinutes(duration) * centsPerMinute;
+    }
+
+    /**
+     * Overtime of a trip that may have been started from a booking: it may last the maximum, or until the booking
+     * ends if that is sooner (BR5). {@code bookedUntil} is empty for a trip that was not booked.
+     */
+    public long overtimeMinutes(Instant startedAt, Instant endedAt, Instant bookedUntil) {
+        Duration allowed = Duration.ofMinutes(maxMinutes);
+        if (bookedUntil != null) {
+            Duration untilBookingEnds = Duration.between(startedAt, bookedUntil);
+            allowed = untilBookingEnds.isNegative() ? Duration.ZERO : min(allowed, untilBookingEnds);
+        }
+        return overtimeMinutes(Duration.between(startedAt, endedAt), allowed);
+    }
+
+    public long centsFor(long overtimeMinutes) {
+        return overtimeMinutes * centsPerMinute;
+    }
+
+    /** Every started minute beyond {@code allowed} once the grace period is over, none within it. */
+    private long overtimeMinutes(Duration duration, Duration allowed) {
+        long beyond = minutes(duration.minus(allowed));
+        return beyond > graceMinutes ? beyond : 0;
+    }
+
+    private static Duration min(Duration a, Duration b) {
+        return a.compareTo(b) <= 0 ? a : b;
     }
 }

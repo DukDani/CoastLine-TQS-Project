@@ -49,7 +49,8 @@ public class PassService {
             throw new PaymentDeclinedException(result.declineReason());
         }
 
-        Pass pass = passes.save(new Pass(userEmail, request.product(), prices.season(), cents, result.reference(), now));
+        Pass pass = passes.save(new Pass(userEmail, request.product(), prices.season(), cents, result.reference(), now,
+                request.paymentMethod()));
         return PassDto.from(pass, now);
     }
 

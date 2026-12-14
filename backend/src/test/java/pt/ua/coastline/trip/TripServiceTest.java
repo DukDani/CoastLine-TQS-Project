@@ -56,13 +56,16 @@ class TripServiceTest {
     @Mock
     private PassWallet wallet;
 
+    @Mock
+    private OvertimeBilling overtime;
+
     private final Pass dayPass = mock(Pass.class);
 
     private TripService service;
 
     @BeforeEach
     void setUp() {
-        service = new TripService(vehicles, trips, parking, wallet, Clock.fixed(NOW, ZoneOffset.UTC), 15);
+        service = new TripService(vehicles, trips, parking, wallet, overtime, Clock.fixed(NOW, ZoneOffset.UTC), 15);
         // most tests are about the vehicle, so the tourist holds a pass that covers the unlock (US2.1)
         lenient().when(dayPass.getId()).thenReturn(7L);
         lenient().when(wallet.useForUnlock(TOURIST, NOW)).thenReturn(dayPass);
@@ -92,6 +95,18 @@ class TripServiceTest {
         verify(trips).saveAndFlush(saved.capture());
         assertThat(saved.getValue().getUserEmail()).isEqualTo(TOURIST);
         verify(vehicles).recordStatusChange("UB-001", "AVAILABLE", "IN_USE", "TRANSITION", NOW);
+    }
+
+    @Test
+    void aTripStartedFromABookingKeepsTheBookingsEndBR5() {
+        Vehicle vehicle = vehicle(VehicleStatus.RESERVED, 80);
+        when(trips.saveAndFlush(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.start(TOURIST, vehicle, NOW.plusSeconds(1800));
+
+        ArgumentCaptor<Trip> saved = forClass(Trip.class);
+        verify(trips).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getBookedUntil()).isEqualTo(NOW.plusSeconds(1800));
     }
 
     @Test
@@ -253,6 +268,7 @@ class TripServiceTest {
         assertThat(vehicle.isLocked()).isTrue();
         verify(parking).park(vehicle);
         verify(vehicles).recordStatusChange("UB-001", "IN_USE", "AVAILABLE", "TRANSITION", NOW);
+        verify(overtime).chargeFor(trip);
     }
 
     @Test
@@ -265,6 +281,7 @@ class TripServiceTest {
         doThrow(new OutsideHubException("UB-001", false)).when(parking).park(vehicle);
 
         assertThatThrownBy(() -> service.finish(TOURIST, 7L)).isInstanceOf(OutsideHubException.class);
+        verify(overtime, never()).chargeFor(any());
 
         assertThat(trip.getEndedAt()).isNull();
         assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.IN_USE);
