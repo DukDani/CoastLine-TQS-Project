@@ -2,13 +2,9 @@ package pt.ua.coastline.payment.adapter.stripe;
 
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
-import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
@@ -23,10 +19,8 @@ import pt.ua.coastline.payment.PaymentUnavailableException;
  * card's payment method. Only a test key is accepted, so the sandbox can never charge a real card. The tourist's email
  * is not sent to Stripe: the charge carries only the product. A hold (BR7, CL-42) is the same PaymentIntent with
  * manual capture: Stripe reserves the amount until it is captured, partly or fully, or cancelled.
+ * {@code PaymentGatewayConfig} creates it when {@code coastline.payment.provider=stripe}.
  */
-@Component
-@ConditionalOnProperty(name = "coastline.payment.provider", havingValue = "stripe")
-@EnableConfigurationProperties(StripeProperties.class)
 public class StripePaymentGateway implements PaymentGateway {
 
     private static final ParameterizedTypeReference<Map<String, Object>> JSON_OBJECT = new ParameterizedTypeReference<>() { };
@@ -34,7 +28,6 @@ public class StripePaymentGateway implements PaymentGateway {
 
     private final RestClient stripe;
 
-    @Autowired
     public StripePaymentGateway(StripeProperties properties) {
         this(properties, RestClient.builder());
     }
