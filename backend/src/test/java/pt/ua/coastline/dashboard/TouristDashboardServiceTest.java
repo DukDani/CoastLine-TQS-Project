@@ -16,11 +16,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import pt.ua.coastline.pass.Deposit;
+import pt.ua.coastline.pass.DepositRepository;
 import pt.ua.coastline.pass.Pass;
 import pt.ua.coastline.pass.PassProduct;
 import pt.ua.coastline.pass.PassRepository;
 import pt.ua.coastline.pass.PassStatus;
 import pt.ua.coastline.season.Season;
+import pt.ua.coastline.trip.OvertimeCharge;
+import pt.ua.coastline.trip.OvertimeChargeRepository;
 import pt.ua.coastline.trip.OvertimePolicy;
 import pt.ua.coastline.trip.Trip;
 import pt.ua.coastline.trip.TripRepository;
@@ -38,6 +42,15 @@ class TouristDashboardServiceTest {
     @Mock
     private PassRepository passes;
 
+    @Mock
+    private DepositRepository deposits;
+
+    @Mock
+    private OvertimeChargeRepository overtimeCharges;
+
+    private final List<Deposit> myDeposits = new ArrayList<>();
+    private final List<OvertimeCharge> myCharges = new ArrayList<>();
+
     private TouristDashboardService service;
 
     private final List<Trip> myTrips = new ArrayList<>();
@@ -45,9 +58,17 @@ class TouristDashboardServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TouristDashboardService(trips, passes, new OvertimePolicy(120, 5, 20), Clock.fixed(NOW, LISBON), 2000);
+        service = new TouristDashboardService(trips, passes, deposits, overtimeCharges, new OvertimePolicy(120, 5, 20), Clock.fixed(NOW, LISBON), 2000);
         when(trips.findByUserEmailOrderByStartedAtDesc(TOURIST)).thenReturn(myTrips);
         when(passes.findByUserEmailOrderByPurchasedAtDesc(TOURIST)).thenReturn(myPasses);
+        when(deposits.findByUserEmailOrderByHeldAtDesc(TOURIST)).thenReturn(myDeposits);
+        when(overtimeCharges.findByUserEmailOrderByChargedAtDesc(TOURIST)).thenReturn(myCharges);
+    }
+
+    private Deposit deposit(Pass pass) {
+        Deposit deposit = new Deposit(pass.getId(), TOURIST, 2000, "sandbox_hold_1", pass.getStartedAt());
+        myDeposits.add(deposit);
+        return deposit;
     }
 
     private Trip trip(long id, String vehicle, Instant startedAt, Duration lasted, Long passId) {
@@ -197,5 +218,62 @@ class TouristDashboardServiceTest {
         assertThat(dashboard.charges()).extracting(ChargeDto::type)
                 .containsExactly(ChargeType.OVERTIME, ChargeType.DEPOSIT_HOLD, ChargeType.PASS);
         assertThat(dashboard.totalChargedCents()).isEqualTo(1100);
+    }
+
+    @Test
+    void aStoredDepositIsShownAsHeldUntilItIsSettledBR7() {
+        Pass day = pass(1, PassProduct.DAY, 900, NOW.minus(Duration.ofDays(2)), NOW.minus(Duration.ofDays(1)));
+        deposit(day);
+
+        assertThat(service.dashboardOf(TOURIST).charges()).filteredOn(charge -> charge.type() == ChargeType.DEPOSIT_HOLD)
+                .extracting(ChargeDto::status, ChargeDto::amountCents).containsExactly(tuple(ChargeStatus.HELD, 2000L));
+    }
+
+    @Test
+    void aDepositPartlyKeptForOvertimeSaysHowMuchAndIsNotCountedBR7() {
+        Pass day = pass(1, PassProduct.DAY, 900, NOW.minus(Duration.ofDays(2)), NOW.minus(Duration.ofDays(1)));
+        deposit(day).capture(300, NOW);
+
+        TouristDashboardDto dashboard = service.dashboardOf(TOURIST);
+
+        assertThat(dashboard.charges()).filteredOn(charge -> charge.type() == ChargeType.DEPOSIT_HOLD)
+                .extracting(ChargeDto::status, ChargeDto::description)
+                .containsExactly(tuple(ChargeStatus.CAPTURED, "Deposit for day pass, EUR 3.00 kept for unpaid overtime"));
+        assertThat(dashboard.totalChargedCents()).isEqualTo(900);
+    }
+
+    @Test
+    void storedOvertimeIsShownAsChargedAndCountedBR5() {
+        Trip trip = trip(1, "DB-001", NOW.minus(Duration.ofDays(1)), Duration.ofMinutes(36), null);
+        ReflectionTestUtils.setField(trip, "bookedUntil", trip.getStartedAt().plus(Duration.ofMinutes(30)));
+        myCharges.add(OvertimeCharge.paid(trip, 6, 120, "sandbox_ot", trip.getEndedAt()));
+
+        TouristDashboardDto dashboard = service.dashboardOf(TOURIST);
+
+        assertThat(dashboard.pastTrips()).extracting(DashboardTripDto::overtimeMinutes, DashboardTripDto::costCents)
+                .containsExactly(tuple(6L, 120L));
+        assertThat(dashboard.charges()).extracting(ChargeDto::type, ChargeDto::amountCents, ChargeDto::status)
+                .containsExactly(tuple(ChargeType.OVERTIME, 120L, ChargeStatus.CHARGED));
+        assertThat(dashboard.totalChargedCents()).isEqualTo(120);
+    }
+
+    @Test
+    void unpaidOvertimeIsListedButNotCountedAsChargedBR5() {
+        Trip trip = trip(1, "DB-001", NOW.minus(Duration.ofDays(1)), Duration.ofMinutes(130), null);
+        myCharges.add(OvertimeCharge.unpaid(trip, 10, 200, trip.getEndedAt()));
+
+        TouristDashboardDto dashboard = service.dashboardOf(TOURIST);
+
+        assertThat(dashboard.charges()).extracting(ChargeDto::type, ChargeDto::status)
+                .containsExactly(tuple(ChargeType.OVERTIME, ChargeStatus.UNPAID));
+        assertThat(dashboard.totalChargedCents()).isZero();
+    }
+
+    @Test
+    void anActiveBookedTripCountsOvertimeFromTheBookingsEndBR5() {
+        Trip trip = trip(1, "DB-001", NOW.minus(Duration.ofMinutes(40)), null, null);
+        ReflectionTestUtils.setField(trip, "bookedUntil", trip.getStartedAt().plus(Duration.ofMinutes(30)));
+
+        assertThat(service.dashboardOf(TOURIST).activeTrip().costCents()).isEqualTo(200);
     }
 }

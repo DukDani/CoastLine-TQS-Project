@@ -205,7 +205,7 @@ history across reloads.
 | `GET /api/passes/offers` | Public | Today's season (BR8) and the price of each product, in euro cents |
 | `POST /api/passes` | Tourist | Buys a product at today's price; body: `{"product":"DAY","paymentMethod":"pm_card_visa"}`. 402 if the card is declined, 502 if the payment provider is not available (nothing is charged) |
 | `GET /api/passes` | Tourist | Lists the caller's passes with their state (`NOT_STARTED`, `ACTIVE`, `USED`, `EXPIRED`) |
-| `GET /api/dashboard` | Tourist | The caller's dashboard (US3.4): active and past trips with duration and overtime cost (BR5), current pass, and every charge (pass, deposit hold per BR7, overtime) with the total charged, in euro cents |
+| `GET /api/dashboard` | Tourist | The caller's dashboard (US3.4): active and past trips with duration and overtime cost (BR5), current pass, and every charge (pass; deposit per BR7, held, released or partly kept; overtime, charged or unpaid) with the total charged, in euro cents |
 
 Products are a single trip and day, 3-day and 7-day passes. Every date has exactly one season, `LOW`, `MID`, `HIGH`
 or `EVENT` (BR8); the prices per season are seeded by Flyway, and the season calendar is seeded too and then kept
@@ -220,6 +220,17 @@ Payments go through a port with two adapters, chosen by `PAYMENT_PROVIDER`:
 |---|---|
 | `sandbox` (default) | An in-app test gateway, no key needed. `pm_card_chargeDeclined`, `pm_card_chargeDeclinedInsufficientFunds` and `pm_card_chargeDeclinedExpiredCard` are declined; any other token is approved |
 | `stripe` | Stripe test mode. Needs `STRIPE_SECRET_KEY` set to a test key (`sk_test_...`); the backend refuses to start with any other key. `StripePaymentGatewayIT` runs against Stripe only when that variable is set |
+
+Deposits and overtime (US2.2) use the same port and the card the pass was bought with:
+
+- **Deposit (BR7):** the first unlock of a pass holds EUR 20 on its card (a Stripe PaymentIntent with manual capture).
+  If the card refuses it, the unlock is refused (`402`). A job (`coastline.passes.deposit-settle-interval`, every
+  minute) settles a deposit once its pass has ended, a single trip when its trip ends: it is released, or the unpaid
+  overtime is taken from it and the rest released. Stripe lets an uncaptured hold lapse after about 7 days, so the
+  deposit of a 7-day pass can lapse before the pass ends; the sandbox has no such limit.
+- **Overtime (BR5):** charged when the trip ends, for every started minute past 120 minutes, or past the booking's end
+  if that comes first, once the 5 minute grace period is over. A refused charge does not stop the trip from ending; it
+  stays unpaid until the deposit is settled.
 
 ### Season calendar and zone caps (US4.1)
 
