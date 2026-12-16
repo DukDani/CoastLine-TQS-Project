@@ -1,0 +1,38 @@
+@startuml deployment
+!include style.iuml
+top to bottom direction
+skinparam nodesep 22
+skinparam ranksep 45
+actor "Browser" as Br
+cloud "GitHub Actions" as GH
+cloud "Stripe test mode\n(optional)" as ST
+node "Department VM: deti-tqs-17.ua.pt (Docker Compose)" as VM {
+  node "Project coastline: production, from main" as PR #eaf5ea {
+    rectangle "frontend\nnginx, React build\nport 80 -> 80" as F
+    rectangle "backend\nSpring Boot 4.1, Java 21\n8080, internal" as B
+    rectangle "simulator\nSpring Boot 4.1" as S
+    queue "rabbitmq\nRabbitMQ 4, 5672" as R
+    database "database\nPostgreSQL 17, 5432" as D
+    rectangle "grafana" as G
+    rectangle "prometheus" as P
+    rectangle "node-exporter" as N
+  }
+  node "Project coastline-staging: staging, from Dev" as SG #fdf3e7 {
+    rectangle "Same five application containers,\nown network, volumes and secrets\nport 8081 -> 80" as SF
+  }
+  rectangle "Self-hosted runner\n(label deti-vm)" as RU
+}
+Br --> F : HTTP 80
+Br --> SF : HTTP 8081
+F --> B : /api, /swagger-ui
+F --> G : /grafana/
+B --> D
+B --> R
+S --> R
+G --> P
+P --> B : metrics
+P --> N
+P --> R
+B ..> ST : HTTPS
+GH ..> RU : deploy jobs
+@enduml
