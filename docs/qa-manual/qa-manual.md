@@ -46,7 +46,7 @@ are matched with the course checklist.
 | T6 | Test-driven development, test-first commits | **Not adopted.** Several stories commit their Gherkin scenarios before the implementation (CL-46, CL-47), but unit tests are not written first in separate commits | — |
 | T9 | Contract test of a GBFS feed | **Not adopted.** CoastLine publishes no GBFS feed | — |
 | D5 | Separate staging and production environments | **Not adopted.** There is one deployed environment, the department VM; load and E2E tests run on disposable stacks in CI instead | Section 5.4, `e2e.yml` |
-| D6 | Observability with Prometheus, Grafana and SLO alerts | **Not adopted** (partial). Actuator and Micrometer expose booking latency and telemetry lag at `/actuator/prometheus`, but there is no Grafana dashboard or alerting. Basic observability is CL-159 | Test strategy, "Principles" (SLO metrics) |
+| D6 | Observability: dashboards and alerts on SLOs | Prometheus collects the metrics of the backend, the broker and the VM; a Grafana dashboard shows SLOs, events and flow, exceptions and infrastructure; alerts on both SLOs and on failures, with unit tests that run in CI. Alerts show on the dashboard; they are not sent by e-mail or chat | `docker-compose.observability.yml`, `observability/`, section "Observability" |
 | AI6 | Several coordinated agents | **Not adopted.** Agents work one at a time on one story, under `AGENTS.md` | — |
 | AI7 | Agents in the CI pipeline | **Not adopted.** No agent runs in CI; every change is made and reviewed through a pull request | — |
 
@@ -276,8 +276,7 @@ deployment view of the Product Specification.
 ## Observability
 
 Basic observability of the deployed stack (CL-159): anyone on the team can check that it is up, which version
-runs, how it performs and what it logged. Dashboards and alerts (Prometheus server, Grafana) are not set up
-(course practice D6).
+runs, how it performs and what it logged. CL-24 adds the dashboard and the SLO alerts (course practice D6).
 
 **Health.** Docker Compose checks every container, and the deployment waits for them (`up --wait`):
 
@@ -304,6 +303,33 @@ answer 404, which `ObservabilityIT` checks.
 The metrics are not public because they describe the internals of the service. The SLO values the
 municipality manager needs are already on the KPI page (US8.1). After each deployment the CI deploy job checks
 that `/actuator/health` is UP and that `/actuator/info` names the commit it has just built.
+
+**Dashboard.** Grafana, at `http://<host>/grafana/`, reads a Prometheus server that collects the metrics every 15
+seconds and keeps them for 15 days (at most 1 GB). Neither publishes a port of its own.
+
+| Row | What it answers | Source |
+|---|---|---|
+| SLOs and alerts | Are SLO1 (booking p95 and error rate) and SLO2 (telemetry lag) met now, and which alerts are active? | backend |
+| Events and flow | Do readings flow from the simulator through the broker to the vehicles, or do they wait? What did tourists complete (sign-ups, passes, bookings, unlocks, trips)? | RabbitMQ, backend |
+| Exceptions | Which exceptions were not handled in the last 24 hours, and in which endpoint or queue? How many answers were 4xx and 5xx, how many warnings were logged? | backend |
+| Infrastructure | Are all services up? CPU, memory and disk of the VM, JVM heap, database connections, API latency | node-exporter, backend |
+
+The dashboard counts exceptions and says where they happen; their stack traces are in the logs (below).
+
+**Alerts.** The rules are in `observability/prometheus/slo-rules.yml`. The SLO ones use the targets of the KPI page.
+Active alerts are listed at the top of the dashboard.
+
+| Alert | Condition |
+|---|---|
+| `BookingLatencyAboveSlo`, `BookingErrorRateAboveSlo` | SLO1 missed for 5 minutes: p95 above 500 ms, or more than 1 % of bookings answered 5xx |
+| `TelemetryLagAboveSlo` | SLO2 missed for 5 minutes: lag p95 above 5 s |
+| `TelemetryStopped` | no reading reached the backend for 5 minutes, checked for 5 more |
+| `UnhandledErrors` | any 5xx answer in the last 10 minutes |
+| `ServiceDown` | backend, broker, node-exporter or Prometheus does not answer for 2 minutes |
+| `DiskAlmostFull` | a disk of the VM is more than 90 % full for 10 minutes |
+
+`slo-rules.test.yml` tests the rules with synthetic series (for example, refused bookings do not count as errors).
+The tests run while the Prometheus image is built, so a broken rule fails the `docker` job in CI.
 
 **Logs.** The backend and the simulator log in Spring Boot's default console format (time, level, thread,
 logger, message); nginx logs one line per request with time, method, path, status, size and duration (pages of the web UI show as `/index.html`). Logs

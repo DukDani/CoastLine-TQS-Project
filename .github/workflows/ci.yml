@@ -159,15 +159,19 @@ jobs:
     name: docker images
     runs-on: ubuntu-latest
     needs: [backend, simulator, frontend]
+    env:
+      # only so the observability override can be read here; the real one is in the VM's .env
+      GRAFANA_ADMIN_PASSWORD: not-a-secret-ci-only
     steps:
       - uses: actions/checkout@v4
       - name: Build all images from docker-compose
         run: docker compose build
 
-      - name: Check the production override and build its frontend image
+      # Building the Prometheus image checks its configuration and runs the alert tests (CL-24)
+      - name: Check the production overrides and build their images
         run: |
-          docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
-          docker compose -f docker-compose.yml -f docker-compose.prod.yml build frontend
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.observability.yml config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.observability.yml build frontend prometheus grafana
 
       # Q6 (CL-24): scan the images this project builds (the deployed ones; the frontend is its production image by
       # now). A CRITICAL vulnerability that has a fix fails the build. HIGH ones are listed and kept in the report,
@@ -180,7 +184,7 @@ jobs:
               -v "$PWD/trivy-reports:/reports" aquasec/trivy:0.58.1 "$@"
           }
           failed=""
-          for image in $(docker compose -f docker-compose.yml -f docker-compose.prod.yml config --images | grep -v ':'); do
+          for image in $(docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.observability.yml config --images | grep -v ':'); do
             echo "::group::$image"
             trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
               --format json --output "/reports/$image.json" "$image"
@@ -220,7 +224,7 @@ jobs:
       - name: Build and (re)start the stack
         env:
           GIT_COMMIT: ${{ github.sha }}
-        run: docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml --env-file "$HOME/coastline/.env" up -d --build --remove-orphans --wait --wait-timeout 300
+        run: docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.observability.yml --env-file "$HOME/coastline/.env" up -d --build --remove-orphans --wait --wait-timeout 300
 
       - name: Smoke test through the public entry point
         run: |
@@ -228,10 +232,12 @@ jobs:
           # CL-159: health is UP and the deployed commit is the one this run built
           docker exec coastline-frontend wget -qO- http://127.0.0.1/actuator/health | grep -q '"status":"UP"'
           docker exec coastline-frontend wget -qO- http://127.0.0.1/actuator/info | grep -q "${{ github.sha }}"
+          # CL-24: the dashboard answers behind the same entry point
+          docker exec coastline-frontend wget -qO- http://127.0.0.1/grafana/api/health | grep -q '"database": *"ok"'
 
       - name: Show container logs
         if: failure()
-        run: docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml --env-file "$HOME/coastline/.env" logs --tail 200
+        run: docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.observability.yml --env-file "$HOME/coastline/.env" logs --tail 200
 
       - name: Remove dangling images
         if: always()
