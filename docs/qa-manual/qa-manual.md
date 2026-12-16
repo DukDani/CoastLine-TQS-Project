@@ -543,6 +543,7 @@ but the text describes the assistant's work. Declaring honestly needs a reviewer
 
 | Pull request | Blocking findings | Outcome |
 |--------------------|------------------------------------------------------|---------------------------------|
+| [#40](https://github.com/DukDani/CoastLine-TQS-Project/pull/40) (US5.1) | Two registrations with the same code at once gave a 500 instead of a 409 (check first, insert after) | Fixed in the same pull request |
 | [#46](https://github.com/DukDani/CoastLine-TQS-Project/pull/46) (US3.2) | Battery not checked when unlocking a booking | Fixed in the same pull request |
 | [#47](https://github.com/DukDani/CoastLine-TQS-Project/pull/47) (US8.1) | Utilization always 0 %, the public fleet page behind login, an untested access rule, a test that failed around midnight | Fixed in [#60](https://github.com/DukDani/CoastLine-TQS-Project/pull/60) |
 | [#64](https://github.com/DukDani/CoastLine-TQS-Project/pull/64) (US3.3) | Simulated vehicles away from hubs, hidden suggestion, missing Test keys | Fixed in the same pull request |
@@ -559,8 +560,16 @@ field, which nobody updated after the review.
   checked on one path but not on the other, behaviour that only fails on the running system, and past data changed by a
   new setting.
 - The quality gate failed on four pieces of work (section 3.3), three of them mostly written by AI.
-- Generated integration tests failed in CI for CL-46 (undocumented endpoints) and CL-48 (a change not yet written to the
-  database when the test read it).
+- Generated code reached CI without having been compiled. The agent's environment had no JDK 21, so CI was the first
+  build: a test assertion in CL-45 ([#64](https://github.com/DukDani/CoastLine-TQS-Project/pull/64)) and a duplicated test method in CL-46 ([#73](https://github.com/DukDani/CoastLine-TQS-Project/pull/73)) did not compile.
+- Generated integration tests failed in CI for CL-46 (endpoints without a Swagger description, once `Dev` brought in that
+  check) and CL-48 (a change not yet written to the database when the test read it).
+- An agent changed things outside its story. In CL-45 it edited `ci.yml` to get around a SonarCloud failure that
+  [#61](https://github.com/DukDani/CoastLine-TQS-Project/pull/61) had already fixed on `main`, and the reviewer asked for the change to be removed. Its commits also stored some
+  files with Windows line endings, so whole files showed as changed in review until they were converted back.
+- The generated sign-up and login commits (CL-39) reached `main` by a direct push, without review, because the git hooks
+  were not enabled in that clone. CI failed on `main`, so nothing was deployed; [#41](https://github.com/DukDani/CoastLine-TQS-Project/pull/41) reverted them and [#42](https://github.com/DukDani/CoastLine-TQS-Project/pull/42) brought
+  them back through review.
 - A feature written with the `Rule:` keyword ran in Cucumber but could not be imported into Xray, and had to be split in
   [#80](https://github.com/DukDani/CoastLine-TQS-Project/pull/80).
 
@@ -576,8 +585,8 @@ useful checks were the independent ones: a reviewer, the running stack and a sec
 
 1. Write the concurrency, permission and "what about past data" cases into the acceptance criteria before generating code.
 2. Run every story on the full stack before asking for review, with an end-to-end test for each one.
-3. Open smaller pull requests. Generated ones are large ([#72](https://github.com/DukDani/CoastLine-TQS-Project/pull/72) adds more than 3,000 lines), and many approvals carry
-   little or no written comment, so nothing shows how deeply they were read.
+3. Open smaller pull requests. Generated ones are large ([#72](https://github.com/DukDani/CoastLine-TQS-Project/pull/72) adds more than 3,000 lines), and 11 of the 29
+   approvals have no written comment, so nothing shows how deeply they were read.
 4. Record each review finding when it is posted, including the rejected ones, so this analysis does not depend on
    reconstruction.
 5. Estimate stories from the first sprint, and protect `Dev` from the first day.
