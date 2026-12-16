@@ -53,6 +53,7 @@ All members are developers.
 | API documentation (Swagger UI) | Deployed: http://deti-tqs-17.ua.pt/swagger-ui.html · Local: http://localhost:8080/swagger-ui.html |
 | Observability dashboard | _Planned for I4_ |
 | Deployed application | http://deti-tqs-17.ua.pt (UA network or VPN) |
+| Staging (`Dev`) | http://deti-tqs-17.ua.pt:8081 (UA network or VPN) |
 | Product Specification report | [`docs/`](docs) |
 | QA Manual | [`docs/`](docs) |
 
@@ -126,6 +127,25 @@ docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml   -
 and the backend are not published. Credentials live only in `~/coastline/.env` on the VM, including
 `JWT_SECRET` (generate it once with `openssl rand -hex 32`) and the first admin's `ADMIN_EMAIL` and
 `ADMIN_PASSWORD`.
+
+### Staging
+
+Every push to `Dev` that passes CI is deployed to the same VM by the `deploy-staging` job, as a second stack next to
+production: project `coastline-staging`, web UI on port 8081 (`STAGING_PORT`). [`docker-compose.staging.yml`](docker-compose.staging.yml)
+only changes the names and the port, so staging runs the production images with the same representative data, but
+with its own database, broker and secrets. Nothing done there reaches production.
+
+To promote what is on staging, check it there and merge the release pull request from `Dev` into `main`.
+`/actuator/info` shows which commit each one runs.
+
+The VM needs `~/coastline/.env.staging` once, with the same variables as `.env` but its own values. To start staging
+again from an empty database (for example after a migration that was renumbered before its release):
+
+```bash
+docker compose -p coastline-staging down -v   # staging only; production is the project "coastline"
+```
+
+The next push to `Dev`, or re-running its last `deploy-staging` job, creates it again.
 
 ### Representative data (CL-21)
 

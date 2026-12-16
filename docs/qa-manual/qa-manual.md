@@ -45,7 +45,7 @@ are matched with the course checklist.
 | T10 | Stress and soak tests | k6 stress ramp to four times the SLO load and beyond, and a soak at a steady rate that compares early and late latency; on demand from the Performance workflow | `tests/k6/stress.js`, section 5.5, [results](results/k6-stress-soak-2026-12-10.md) |
 | T6 | Test-driven development, test-first commits | **Not adopted.** Several stories commit their Gherkin scenarios before the implementation (CL-46, CL-47), but unit tests are not written first in separate commits | — |
 | T9 | Contract test of a GBFS feed | **Not adopted.** CoastLine publishes no GBFS feed | — |
-| D5 | Separate staging and production environments | **Not adopted.** There is one deployed environment, the department VM; load and E2E tests run on disposable stacks in CI instead | Section 5.4, `e2e.yml` |
+| D5 | Separate staging and production environments, with a promotion step | Two isolated stacks on the department VM: `Dev` deploys to staging and `main` to production, each with its own database, broker and secrets. The release pull request from `Dev` into `main` is the promotion step | `docker-compose.staging.yml`, `ci.yml` (jobs `deploy-staging` and `deploy`), section "Deployment and promotion" |
 | D6 | Observability with Prometheus, Grafana and SLO alerts | **Not adopted** (partial). Actuator and Micrometer expose booking latency and telemetry lag at `/actuator/prometheus`, but there is no Grafana dashboard or alerting. Basic observability is CL-159 | Test strategy, "Principles" (SLO metrics) |
 | AI6 | Several coordinated agents | **Not adopted.** Agents work one at a time on one story, under `AGENTS.md` | — |
 | AI7 | Agents in the CI pipeline | **Not adopted.** No agent runs in CI; every change is made and reviewed through a pull request | — |
@@ -257,7 +257,8 @@ either. Feature branches are checked through their pull request. SonarCloud's fr
 pull requests, so a push to `Dev` builds and tests without the SonarCloud step. `PR rules`, `E2E` and `Main guard`
 cover `Dev` as well; the release pull request from `Dev` into `main` is titled `Release: <iteration>` instead of
 carrying a Jira key.
-A new run on the same branch cancels the previous one.
+A new run on the same pull request cancels the previous one; runs on `main` and `Dev` are never cancelled midway,
+because they deploy.
 
 | Job | What it does | Output |
 |----------|------------------------------------------------------------|------------------------------|
@@ -265,13 +266,33 @@ A new run on the same branch cancels the previous one.
 | `simulator` | Same steps for the fleet simulator | JUnit XML |
 | `frontend` | Node 22, `npm ci`, `npm run lint`, `npm run build` | Build result |
 | `docker` | `docker compose build` of all images, after the three jobs above pass; builds the production frontend image and scans the project's images with Trivy (Q6) | Proof that every image builds; `trivy-reports` artifact |
+| `deploy-staging` | On pushes to `Dev`, after `docker`: deploys to staging on the VM and smoke-tests it | The commit running on port 8081 |
+| `deploy` | On pushes to `main`, after `docker`: deploys to production on the VM and smoke-tests it | The commit running on port 80 |
 
 **When a run fails**, GitHub e-mails the person who pushed or opened the pull request (GitHub's default
 notification settings; every member keeps *Actions* notifications on). The failed job and step are also
 shown on the pull request. The README shows the CI badge for `main`.
 
-Continuous deployment to the team environment is planned for I3 and will be described here and in the
-deployment view of the Product Specification.
+## Deployment and promotion
+
+Both environments run on the department VM `deti-tqs-17.ua.pt`, deployed by a self-hosted runner installed there.
+
+| | Staging | Production |
+|---|---|---|
+| Deployed from | every push to `Dev` that passes CI | every push to `main` that passes CI |
+| Address | `http://deti-tqs-17.ua.pt:8081` | `http://deti-tqs-17.ua.pt` |
+| Compose project | `coastline-staging` | `coastline` |
+| Data | representative seed; can be reset at any time | representative seed; kept |
+| Secrets on the VM | `~/coastline/.env.staging` | `~/coastline/.env` |
+
+They run the same images and configuration and share no container, network or volume, so a broken migration or a bad
+test on staging does not touch production. They do share the machine's CPU, memory and disk: load tests belong on the
+disposable stacks of section 5.4, not on staging.
+
+A deployment succeeds only when every container is healthy, the API answers through nginx, and `/actuator/info`
+names the commit just built. **Promotion** is the release pull request: the team checks the release on staging, then
+merges `Dev` into `main`. The staging deployment is a check of the released commit, so its result shows on that pull
+request.
 
 ## Observability
 
