@@ -86,3 +86,33 @@ export async function listHubs(): Promise<Hub[]> {
   const { data } = await api.get<Hub[]>('/hubs')
   return data
 }
+
+/** A zone's speed limit (BR12); `ownLimit` is false when it follows the limit for other roads. */
+export interface ZoneSpeedLimit {
+  zoneCode: string
+  zoneName: string
+  speedLimitKmh: number
+  ownLimit: boolean
+}
+
+/** US4.2: the maximum trip duration (BR5) and the speed limits (BR12). */
+export interface TripRules {
+  maxTripDurationMinutes: number
+  defaultSpeedLimitKmh: number
+  zones: ZoneSpeedLimit[]
+}
+
+export async function getTripRules(): Promise<TripRules> {
+  const { data } = await api.get<TripRules>('/rules')
+  return data
+}
+
+export async function changeTripRules(maxTripDurationMinutes: number, defaultSpeedLimitKmh: number): Promise<TripRules> {
+  const { data } = await api.put<TripRules>('/rules', { maxTripDurationMinutes, defaultSpeedLimitKmh })
+  return data
+}
+
+/** `null` makes the zone follow the limit for other roads. */
+export async function changeZoneSpeedLimit(code: string, speedLimitKmh: number | null): Promise<void> {
+  await api.put(`/zones/${encodeURIComponent(code)}/speed-limit`, { speedLimitKmh })
+}

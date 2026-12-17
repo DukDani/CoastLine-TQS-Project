@@ -27,9 +27,17 @@ public class Zone {
     @Column(nullable = false, length = 100)
     private String name;
 
+    /** Its own speed limit in km/h (BR12); empty when the zone follows the limit for other roads (US4.2). */
+    @Column(name = "speed_limit_kmh")
+    private Integer speedLimitKmh;
+
     public Zone(String code, String name) {
         this.code = code;
         this.name = name;
+    }
+
+    void changeSpeedLimit(Integer speedLimitKmh) {
+        this.speedLimitKmh = speedLimitKmh;
     }
 
     void rename(String name) {

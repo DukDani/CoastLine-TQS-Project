@@ -94,7 +94,8 @@ public class TouristDashboardService {
         Instant end = trip.getEndedAt() != null ? trip.getEndedAt() : now;
         Duration duration = Duration.between(trip.getStartedAt(), end);
         return new DashboardTripDto(trip.getId(), trip.getVehicleCode(), trip.getStartedAt(), trip.getEndedAt(),
-                OvertimePolicy.minutes(duration), overtime.overtimeMinutes(duration), overtime.overtimeCents(duration));
+                OvertimePolicy.minutes(duration), overtime.overtimeMinutes(duration, trip.getMaxTripMinutes()),
+                overtime.overtimeCents(duration, trip.getMaxTripMinutes()));
     }
 
     /**
