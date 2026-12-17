@@ -8,8 +8,9 @@ Feature: Tourist dashboard
   # charged EUR 0.20 for every minute beyond the 120, a started minute counting as a whole one. BR7 a EUR 20 deposit
   # is held from a pass's first unlock and released when the pass ends. The deposit is not money spent, so it is
   # not in the total. A tourist sees only their own data.
-  # Out of scope here: charging the overtime and placing the hold through the payment sandbox (US2.2), overtime
-  # beyond a booking's end, and changing the maximum duration (US4.2). The dashboard shows what these rules give.
+  # Out of scope here: charging the overtime and holding the deposit, covered by deposit_and_overtime.feature (US2.2),
+  # and changing the maximum duration (US4.2). These scenarios set up trips and passes directly, with nothing stored
+  # as charged or held, so the dashboard shows what these rules give, as it does for data from before US2.2.
 
   @TEST_CL-172
   Scenario: The dashboard shows the active trip and the past trips with their duration and cost

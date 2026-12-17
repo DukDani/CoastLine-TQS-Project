@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.nullValue;
 
 import java.time.Instant;
@@ -26,6 +27,8 @@ import pt.ua.coastline.hub.HubSuggestion;
 import pt.ua.coastline.hub.OutsideHubException;
 import pt.ua.coastline.hub.ZoneFullException;
 import pt.ua.coastline.identity.Role;
+import pt.ua.coastline.pass.PaymentDeclinedException;
+import pt.ua.coastline.payment.PaymentUnavailableException;
 import pt.ua.coastline.season.Season;
 import pt.ua.coastline.vehicle.VehicleNotFoundException;
 
@@ -167,6 +170,24 @@ class TripControllerTest {
         when(service.unlockNow("ana.viagem@example.com", "UB-001")).thenThrow(new VehicleNotAvailableException("UB-001"));
 
         unlock(tourist()).andExpect(status().isConflict());
+    }
+
+    @Test
+    void aDeclinedDepositRefusesTheUnlockAsPaymentRequiredBR7() throws Exception {
+        when(service.unlockNow("ana.viagem@example.com", "UB-001"))
+                .thenThrow(new PaymentDeclinedException("Your card was declined."));
+
+        unlock(tourist())
+                .andExpect(status().isPaymentRequired())
+                .andExpect(jsonPath("$.detail").value(containsString("deposit")));
+    }
+
+    @Test
+    void aDepositTheProviderCouldNotHoldIsABadGatewayBR7() throws Exception {
+        when(service.unlockNow("ana.viagem@example.com", "UB-001"))
+                .thenThrow(new PaymentUnavailableException("Stripe could not be reached", null));
+
+        unlock(tourist()).andExpect(status().isBadGateway());
     }
 
     @Test

@@ -46,11 +46,20 @@ public class Trip {
         this(vehicleCode, userEmail, startedAt, null);
     }
 
+    /** The end of the booking the trip was started from (BR5: overtime starts there if it is sooner). */
+    @Column(name = "booked_until")
+    private Instant bookedUntil;
+
     public Trip(String vehicleCode, String userEmail, Instant startedAt, Long passId) {
+        this(vehicleCode, userEmail, startedAt, passId, null);
+    }
+
+    public Trip(String vehicleCode, String userEmail, Instant startedAt, Long passId, Instant bookedUntil) {
         this.vehicleCode = vehicleCode;
         this.userEmail = userEmail;
         this.startedAt = startedAt;
         this.passId = passId;
+        this.bookedUntil = bookedUntil;
     }
 
     /** Ends the trip and keeps the maximum duration in force now, so its overtime never changes later (BR5). */

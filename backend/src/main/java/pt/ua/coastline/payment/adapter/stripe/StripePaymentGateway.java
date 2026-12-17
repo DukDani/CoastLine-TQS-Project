@@ -2,13 +2,9 @@ package pt.ua.coastline.payment.adapter.stripe;
 
 import java.util.Map;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
-import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
@@ -21,11 +17,10 @@ import pt.ua.coastline.payment.PaymentUnavailableException;
 /**
  * Charges through Stripe test mode (CL-71): one PaymentIntent, created and confirmed in a single call with the
  * card's payment method. Only a test key is accepted, so the sandbox can never charge a real card. The tourist's email
- * is not sent to Stripe: the charge carries only the product.
+ * is not sent to Stripe: the charge carries only the product. A hold (BR7, CL-42) is the same PaymentIntent with
+ * manual capture: Stripe reserves the amount until it is captured, partly or fully, or cancelled.
+ * {@code PaymentGatewayConfig} creates it when {@code coastline.payment.provider=stripe}.
  */
-@Component
-@ConditionalOnProperty(name = "coastline.payment.provider", havingValue = "stripe")
-@EnableConfigurationProperties(StripeProperties.class)
 public class StripePaymentGateway implements PaymentGateway {
 
     private static final ParameterizedTypeReference<Map<String, Object>> JSON_OBJECT = new ParameterizedTypeReference<>() { };
@@ -33,7 +28,6 @@ public class StripePaymentGateway implements PaymentGateway {
 
     private final RestClient stripe;
 
-    @Autowired
     public StripePaymentGateway(StripeProperties properties) {
         this(properties, RestClient.builder());
     }
@@ -53,18 +47,48 @@ public class StripePaymentGateway implements PaymentGateway {
 
     @Override
     public PaymentResult charge(PaymentRequest request) {
+        return toResult(post("/v1/payment_intents", form(request)), "succeeded");
+    }
+
+    @Override
+    public PaymentResult hold(PaymentRequest request) {
+        MultiValueMap<String, String> form = form(request);
+        form.add("capture_method", "manual");
+        return toResult(post("/v1/payment_intents", form), "requires_capture");
+    }
+
+    @Override
+    public PaymentResult capture(String holdReference, int amountCents) {
+        if (amountCents <= 0) {
+            throw new IllegalArgumentException("A capture takes a positive amount, got " + amountCents);
+        }
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        // Stripe frees the part of the hold that is not captured
+        form.add("amount_to_capture", Integer.toString(amountCents));
+        return toResult(post("/v1/payment_intents/{id}/capture", form, holdReference), "succeeded");
+    }
+
+    @Override
+    public void release(String holdReference) {
+        Map<String, Object> intent = post("/v1/payment_intents/{id}/cancel", new LinkedMultiValueMap<>(), holdReference);
+        if (intent.get("error") != null || !"canceled".equals(intent.get("status"))) {
+            throw new PaymentUnavailableException("Stripe did not release hold " + holdReference + ": "
+                    + (intent.get("error") != null ? errorMessage(intent) : intent.get("status")), null);
+        }
+    }
+
+    private Map<String, Object> post(String uri, MultiValueMap<String, String> form, Object... uriVariables) {
         try {
-            Map<String, Object> intent = stripe.post()
-                    .uri("/v1/payment_intents")
+            return stripe.post()
+                    .uri(uri, uriVariables)
                     // a retried request with the same key cannot charge twice
                     .header("Idempotency-Key", UUID.randomUUID().toString())
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                    .body(form(request))
+                    .body(form)
                     .exchange((req, response) -> {
                         Map<String, Object> body = response.bodyTo(JSON_OBJECT);
                         return answer(response.getStatusCode(), body == null ? Map.of() : body);
                     });
-            return toResult(intent);
         } catch (RestClientException e) {
             throw new PaymentUnavailableException("Stripe could not be reached", e);
         }
@@ -91,11 +115,12 @@ public class StripePaymentGateway implements PaymentGateway {
         throw new PaymentUnavailableException("Stripe answered " + status.value() + ": " + errorMessage(body), null);
     }
 
-    private static PaymentResult toResult(Map<String, Object> body) {
+    /** {@code done} is the status Stripe gives when the request did what was asked. */
+    private static PaymentResult toResult(Map<String, Object> body, String done) {
         if (body.get("error") != null) {
             return PaymentResult.declined(errorMessage(body));
         }
-        if ("succeeded".equals(body.get("status"))) {
+        if (done.equals(body.get("status"))) {
             return PaymentResult.approved(String.valueOf(body.get("id")));
         }
         // e.g. requires_action (3-D Secure): the web UI cannot complete it, so nothing is bought
