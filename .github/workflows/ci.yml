@@ -50,7 +50,7 @@ jobs:
 
       - name: Publish test report
         if: always()
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@v2
         with:
           name: backend tests
           path: backend/target/surefire-reports/TEST-*.xml,backend/target/failsafe-reports/TEST-*.xml
