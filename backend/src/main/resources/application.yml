@@ -70,9 +70,8 @@ coastline:
     telemetry-lag-p95-target-seconds: 5
   kpis:
     availability-target-percent: 97
-  # BR5: maximum trip duration and overtime (US4.2 will let the municipality change the maximum)
+  # BR5: overtime after the maximum trip duration, which the municipality manager sets (US4.2, table trip_rules)
   trips:
-    max-duration-minutes: 120
     overtime-grace-minutes: 5
     overtime-cents-per-minute: 20
   # BR7: deposit held while a pass runs, settled (released, or unpaid overtime taken from it) once the pass ends

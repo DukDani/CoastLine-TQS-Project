@@ -2,6 +2,8 @@ package pt.ua.coastline.zone;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -117,6 +119,53 @@ class ZoneControllerTest {
         mvc.perform(put("/api/zones/NOWHERE").with(tokenFor(Role.ADMIN))
                         .contentType(MediaType.APPLICATION_JSON).content(BEACH_CHANGE))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aManagerSetsAZoneSpeedLimitBR12() throws Exception {
+        mvc.perform(put("/api/zones/BEACH/speed-limit").with(tokenFor(Role.MUNICIPALITY_MANAGER))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"speedLimitKmh\":15}"))
+                .andExpect(status().isNoContent());
+
+        verify(service).changeSpeedLimit("BEACH", 15);
+    }
+
+    @Test
+    void anEmptySpeedLimitMakesTheZoneFollowOtherRoadsBR12() throws Exception {
+        mvc.perform(put("/api/zones/BEACH/speed-limit").with(tokenFor(Role.ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"speedLimitKmh\":null}"))
+                .andExpect(status().isNoContent());
+
+        verify(service).changeSpeedLimit("BEACH", null);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {4, 26})
+    void aSpeedLimitOutside5To25IsRefusedBR12(int kmh) throws Exception {
+        mvc.perform(put("/api/zones/BEACH/speed-limit").with(tokenFor(Role.MUNICIPALITY_MANAGER))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"speedLimitKmh\":" + kmh + "}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void theSpeedLimitOfAnUnknownZoneIsNotFound() throws Exception {
+        doThrow(new ZoneNotFoundException("NOPE")).when(service).changeSpeedLimit("NOPE", 15);
+
+        mvc.perform(put("/api/zones/NOPE/speed-limit").with(tokenFor(Role.MUNICIPALITY_MANAGER))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"speedLimitKmh\":15}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"TOURIST", "OPERATOR", "TECHNICIAN"})
+    void otherRolesCannotSetSpeedLimits(Role role) throws Exception {
+        mvc.perform(put("/api/zones/BEACH/speed-limit").with(tokenFor(role))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"speedLimitKmh\":15}"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(service);
     }
 
     @Test

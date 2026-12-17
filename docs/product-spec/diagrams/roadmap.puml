@@ -1,0 +1,16 @@
+@startgantt roadmap
+!include style.iuml
+printscale weekly zoom 6
+hide footbox
+Project starts 2026-11-08
+[I1 Concept and walking skeleton] starts 2026-11-08 and ends 2026-11-19
+[I2 First core stories] starts 2026-11-20 and ends 2026-11-27
+[I3 Accounts, booking, KPIs, CD] starts 2026-11-27 and ends 2026-12-03
+[I4 MVP: passes, trips, seasons, SLA] starts 2026-12-03 and ends 2026-12-10
+[I5 Release] starts 2026-12-10 and ends 2026-12-17
+[I1 Concept and walking skeleton] is colored in #dbe9f4/#2b5d7d
+[I2 First core stories] is colored in #dbe9f4/#2b5d7d
+[I3 Accounts, booking, KPIs, CD] is colored in #dbe9f4/#2b5d7d
+[I4 MVP: passes, trips, seasons, SLA] is colored in #dbe9f4/#2b5d7d
+[I5 Release] is colored in #eaf5ea/#3f7d3f
+@endgantt

@@ -28,10 +28,16 @@ public class OvertimeBilling {
     private final PassRepository passes;
     private final PaymentGateway payments;
 
+    /** The maximum in force now, which a trip keeps when it ends so its overtime never changes later (BR5). */
+    public int currentMaxMinutes() {
+        return policy.currentMaxMinutes();
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public void chargeFor(Trip trip) {
         Instant endedAt = trip.getEndedAt();
-        long minutes = policy.overtimeMinutes(trip.getStartedAt(), endedAt, trip.getBookedUntil());
+        long minutes = policy.overtimeMinutes(trip.getStartedAt(), endedAt, trip.getBookedUntil(),
+                trip.getMaxTripMinutes());
         if (minutes == 0) {
             return;
         }

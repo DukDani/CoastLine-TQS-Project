@@ -153,7 +153,8 @@ public class TripService {
             }
         }
         vehicle.setLocked(true);
-        trip.finish(clock.instant());
+        // the trip keeps today's maximum, so changing it later never alters this trip's overtime (BR5)
+        trip.finish(clock.instant(), overtime.currentMaxMinutes());
         overtime.chargeFor(trip);
         return TripDto.from(trip);
     }

@@ -38,6 +38,10 @@ public class Trip {
     @Column(name = "pass_id")
     private Long passId;
 
+    /** The maximum trip duration in force when the trip ended (BR5, US4.2); empty while it runs. */
+    @Column(name = "max_trip_minutes")
+    private Integer maxTripMinutes;
+
     public Trip(String vehicleCode, String userEmail, Instant startedAt) {
         this(vehicleCode, userEmail, startedAt, null);
     }
@@ -56,6 +60,12 @@ public class Trip {
         this.startedAt = startedAt;
         this.passId = passId;
         this.bookedUntil = bookedUntil;
+    }
+
+    /** Ends the trip and keeps the maximum duration in force now, so its overtime never changes later (BR5). */
+    public void finish(Instant endedAt, int maxTripMinutes) {
+        finish(endedAt);
+        this.maxTripMinutes = maxTripMinutes;
     }
 
     public void finish(Instant endedAt) {

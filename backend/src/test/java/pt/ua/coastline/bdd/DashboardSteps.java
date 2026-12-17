@@ -27,6 +27,7 @@ import pt.ua.coastline.pass.Pass;
 import pt.ua.coastline.pass.PassProduct;
 import pt.ua.coastline.pass.PassRepository;
 import pt.ua.coastline.season.Season;
+import pt.ua.coastline.trip.OvertimePolicy;
 import pt.ua.coastline.trip.Trip;
 import pt.ua.coastline.trip.TripRepository;
 
@@ -47,6 +48,9 @@ public class DashboardSteps {
 
     @Autowired
     private TokenService tokens;
+
+    @Autowired
+    private OvertimePolicy overtime;
 
     @Autowired
     private Clock clock;
@@ -176,7 +180,8 @@ public class DashboardSteps {
     private void rode(String email, String vehicle, Instant startedAt, int minutes) {
         tourists.add(email);
         Trip trip = new Trip(vehicle, email, startedAt);
-        trip.finish(startedAt.plus(Duration.ofMinutes(minutes)));
+        // as when a trip ends through the API, it keeps the maximum in force now (BR5)
+        trip.finish(startedAt.plus(Duration.ofMinutes(minutes)), overtime.currentMaxMinutes());
         trips.save(trip);
     }
 

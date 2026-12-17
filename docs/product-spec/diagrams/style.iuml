@@ -1,0 +1,26 @@
+skinparam shadowing false
+skinparam dpi 200
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 12
+skinparam ArrowColor #2b5d7d
+skinparam roundcorner 6
+skinparam class {
+  BackgroundColor #f5f9fc
+  BorderColor #2b5d7d
+}
+skinparam state {
+  BackgroundColor #f5f9fc
+  BorderColor #2b5d7d
+}
+skinparam rectangle {
+  BackgroundColor #f5f9fc
+  BorderColor #2b5d7d
+}
+skinparam node {
+  BackgroundColor #f7f7f7
+  BorderColor #555555
+}
+skinparam participant {
+  BackgroundColor #f5f9fc
+  BorderColor #2b5d7d
+}

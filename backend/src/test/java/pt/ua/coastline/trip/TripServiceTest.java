@@ -66,6 +66,7 @@ class TripServiceTest {
     @BeforeEach
     void setUp() {
         service = new TripService(vehicles, trips, parking, wallet, overtime, Clock.fixed(NOW, ZoneOffset.UTC), 15);
+        lenient().when(overtime.currentMaxMinutes()).thenReturn(120);
         // most tests are about the vehicle, so the tourist holds a pass that covers the unlock (US2.1)
         lenient().when(dayPass.getId()).thenReturn(7L);
         lenient().when(wallet.useForUnlock(TOURIST, NOW)).thenReturn(dayPass);
@@ -267,6 +268,7 @@ class TripServiceTest {
         assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
         assertThat(vehicle.isLocked()).isTrue();
         verify(parking).park(vehicle);
+        assertThat(trip.getMaxTripMinutes()).isEqualTo(120);
         verify(vehicles).recordStatusChange("UB-001", "IN_USE", "AVAILABLE", "TRANSITION", NOW);
         verify(overtime).chargeFor(trip);
     }
