@@ -44,8 +44,12 @@ jobs:
             fail=1
           fi
 
-          bad=$(gh api "repos/$REPO/commits/$head_sha/check-runs" --paginate \
-            --jq '.check_runs[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | "\(.name): \(.conclusion // "not finished")"')
+          # Each pull request event (edit, review request, push) runs pr-rules again on the same commit, so a check can
+          # have several runs. Only the latest run of each check counts, as on GitHub's pull request page.
+          bad=$(gh api "repos/$REPO/commits/$head_sha/check-runs" --paginate --jq '.check_runs[]' \
+            | jq -rs 'group_by(.name) | map(max_by(.id)) | .[]
+                | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")
+                | "\(.name): \(.conclusion // "not finished")"')
           if [[ -n "$bad" ]]; then
             echo "::error::PR #$pr was merged with checks that were not green:"
             echo "$bad"
