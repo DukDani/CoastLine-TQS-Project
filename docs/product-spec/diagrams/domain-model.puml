@@ -1,0 +1,122 @@
+@startuml domain-model
+!include style.iuml
+hide methods
+hide circle
+skinparam nodesep 60
+skinparam ranksep 55
+
+class Account {
+  email
+  birthDate
+  role
+}
+class Booking {
+  startsAt
+  endsAt
+  status
+}
+class Trip {
+  startedAt
+  endedAt
+  bookedUntil
+  maxTripMinutes
+}
+class Pass {
+  product
+  season
+  price
+  startedAt
+  validUntil
+}
+class Deposit {
+  amount
+  status
+  capturedAmount
+}
+class OvertimeCharge {
+  minutes
+  amount
+  status
+}
+class Vehicle {
+  code
+  type
+  status
+  batteryLevel
+  locked
+  position
+  fault
+}
+class Hub {
+  code
+  name
+  position
+  capacity
+}
+class Zone {
+  code
+  name
+  speedLimit
+}
+class ZoneCap {
+  season
+  maxVehicles
+}
+class SeasonPeriod {
+  season
+  startsOn
+  endsOn
+  name
+}
+class PassPrice {
+  product
+  season
+  price
+}
+class TripRules {
+  maxTripMinutes
+  defaultSpeedLimit
+}
+class MaintenanceTicket {
+  description
+  slaHours
+  openedAt
+  deadlineAt
+  closedAt
+  slaBreached
+  status
+}
+class TelemetryReading {
+  timestamp
+  batteryLevel
+  lockState
+  position
+  fault
+}
+class StatusChange {
+  from
+  to
+  changedAt
+}
+
+Account "1" -- "*" Booking : makes >
+Account "1" -- "*" Trip : rides >
+Account "1" -- "*" Pass : buys >
+Account "1" -- "*" MaintenanceTicket : repairs >
+Pass "1" -- "*" Trip : pays for >
+Pass "1" -- "0..1" Deposit : secured by >
+Trip "1" -- "0..1" OvertimeCharge : may cost >
+Vehicle "1" -- "*" Booking : is booked in >
+Vehicle "1" -- "*" Trip : is used in >
+Vehicle "1" -- "*" MaintenanceTicket : is repaired in >
+Vehicle "1" -- "*" TelemetryReading : reports >
+Vehicle "1" -- "*" StatusChange : has history >
+Hub "0..1" -- "*" Vehicle : holds >
+Zone "0..1" -- "*" Hub : groups >
+Zone "1" -- "4" ZoneCap : is capped by >
+PassPrice "1" -- "*" Pass : priced by <
+SeasonPeriod "*" .. "*" ZoneCap : season selects >
+SeasonPeriod "*" .. "*" PassPrice : season selects >
+TripRules "1" .. "*" Trip : limits >
+TripRules "1" .. "*" Zone : default limit for >
+@enduml

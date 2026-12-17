@@ -18,7 +18,7 @@ multi-day pass, and ride short trips between hubs. All names (town, operator, pe
 
 ### Architecture
 
-![General architecture](docs/general_architecture.png)
+![Logical architecture](docs/product-spec/diagrams/architecture.png)
 
 | Module | Tech | Purpose |
 |---|---|---|
