@@ -31,7 +31,7 @@
 		<!-- Q6 (CL-24): Boot 4.1.2 manages 5.30.0, which has HIGH CVEs fixed in 5.34.0 (Trivy).
 		     Remove once Spring Boot manages 5.34.0 or later. -->
 		<rabbit-amqp-client.version>5.34.0</rabbit-amqp-client.version>
-		<cucumber.version>7.34.8</cucumber.version>
+		<cucumber.version>8.1.0</cucumber.version>
 		<springdoc.version>3.0.3</springdoc.version>
 		<jacoco.version>0.8.14</jacoco.version>
 		<!-- SonarCloud: set organization/projectKey to the values created on sonarcloud.io -->
