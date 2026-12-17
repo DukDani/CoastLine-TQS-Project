@@ -5,7 +5,7 @@ author:
   - "Daniel Duque (NMEC 124880)"
   - "Guilherme Martins (NMEC 125260)"
   - "Pedro Rocha (NMEC 125296)"
-date: "v2026-12-16"
+date: "v2026-12-17"
 lang: en
 toc: true
 toc-depth: 2
