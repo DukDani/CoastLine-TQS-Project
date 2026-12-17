@@ -59,7 +59,7 @@ jobs:
 
       - name: Upload test results (for Xray import)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-test-results
           path: |
@@ -129,7 +129,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: simulator-test-results
           path: |
@@ -201,7 +201,7 @@ jobs:
 
       - name: Upload the Trivy report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: trivy-reports
           path: trivy-reports/
@@ -316,7 +316,7 @@ jobs:
 
       - name: Keep the k6 summary
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: k6-staging-summary
           path: artifacts/k6-slo-summary.json
