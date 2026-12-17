@@ -31,7 +31,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # full history for SonarCloud new-code detection
 
@@ -110,7 +110,7 @@ jobs:
       run:
         working-directory: simulator
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -143,7 +143,7 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
@@ -163,7 +163,7 @@ jobs:
       # only so the observability override can be read here; the real one is in the VM's .env
       GRAFANA_ADMIN_PASSWORD: not-a-secret-ci-only
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build all images from docker-compose
         run: docker compose build
 
@@ -220,7 +220,7 @@ jobs:
       group: deploy-deti-vm
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build and (re)start the stack
         env:
@@ -261,7 +261,7 @@ jobs:
       COMPOSE_FILE: docker-compose.yml:docker-compose.prod.yml:docker-compose.staging.yml
       GIT_COMMIT: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check that the VM has the staging settings
         run: |
@@ -296,7 +296,7 @@ jobs:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Run k6 against the VM
         run: |

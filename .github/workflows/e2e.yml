@@ -27,7 +27,7 @@ jobs:
     env:
       FRONTEND_PORT: "8081"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The same stack as the deployment (web UI on one port, proxying /api), with a throwaway signing key and a
       # throwaway first admin, which the operator test logs in as (US1.2).
