@@ -38,7 +38,8 @@ jobs:
 
           branch_re='^CL-[0-9]+-[a-z0-9][a-z0-9-]*$'
           title_re='^CL-[0-9]+: .+'
-          commit_re='^(CL-[0-9]+: .+|Revert .+)'
+          # a squash-merged release reaches Dev with its PR title, "Release: <iteration>"
+          commit_re='^(CL-[0-9]+: .+|Revert .+|Release: .+)'
 
           release_re='^Release: .+'
           body=$(printf '%s' "$BODY" | tr -d '\r')
