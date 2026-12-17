@@ -19,7 +19,7 @@
 		<!-- Q6 (CL-24): Boot 4.1.2 manages 5.30.0, which has HIGH CVEs fixed in 5.34.0 (Trivy).
 		     Remove once Spring Boot manages 5.34.0 or later. -->
 		<rabbit-amqp-client.version>5.34.0</rabbit-amqp-client.version>
-		<jacoco.version>0.8.14</jacoco.version>
+		<jacoco.version>0.8.16</jacoco.version>
 		<sonar.organization>coastline-tqs</sonar.organization>
 		<sonar.projectKey>coastline-tqs_coastline-simulator</sonar.projectKey>
 		<sonar.host.url>https://sonarcloud.io</sonar.host.url>
