@@ -25,6 +25,7 @@ public class TripService {
     private final TripRepository trips;
     private final HubParkingService parking;
     private final PassWallet wallet;
+    private final OvertimePolicy overtime;
     private final Clock clock;
     private final int minBattery;
 
@@ -33,12 +34,14 @@ public class TripService {
             TripRepository trips,
             HubParkingService parking,
             PassWallet wallet,
+            OvertimePolicy overtime,
             Clock clock,
             @Value("${coastline.telemetry.low-battery-threshold:15}") int minBattery) {
         this.vehicles = vehicles;
         this.trips = trips;
         this.parking = parking;
         this.wallet = wallet;
+        this.overtime = overtime;
         this.clock = clock;
         this.minBattery = minBattery;
     }
@@ -142,7 +145,8 @@ public class TripService {
             }
         }
         vehicle.setLocked(true);
-        trip.finish(clock.instant());
+        // the trip keeps today's maximum, so changing it later never alters this trip's overtime (BR5)
+        trip.finish(clock.instant(), overtime.currentMaxMinutes());
         return TripDto.from(trip);
     }
 }

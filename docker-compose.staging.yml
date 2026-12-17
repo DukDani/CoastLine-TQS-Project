@@ -1,0 +1,27 @@
+# Staging override for the deployment VM (CL-17, course practice D5). Every push to Dev that passes CI is deployed
+# with it, next to production, so a change runs on the VM before the release pull request takes it to main:
+#   docker compose -p coastline-staging -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.staging.yml \
+#     --env-file ~/coastline/.env.staging up -d --build --wait
+# It is the production stack with another project name, so it has its own containers, network, database and broker:
+# a migration that fails here never reaches production's data. Only the web UI is published, on STAGING_PORT.
+# Needs Docker Compose 2.24+ (!reset / !override).
+
+services:
+
+  # docker-compose.yml fixes the container names; two stacks on one host cannot share them
+  frontend:
+    container_name: !reset null
+    ports: !override
+      - "${STAGING_PORT:-8081}:80"
+
+  backend:
+    container_name: !reset null
+
+  simulator:
+    container_name: !reset null
+
+  database:
+    container_name: !reset null
+
+  rabbitmq:
+    container_name: !reset null

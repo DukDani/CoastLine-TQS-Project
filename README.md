@@ -53,6 +53,7 @@ All members are developers.
 | API documentation (Swagger UI) | Deployed: http://deti-tqs-17.ua.pt/swagger-ui.html · Local: http://localhost:8080/swagger-ui.html |
 | Observability dashboard (Grafana) | http://deti-tqs-17.ua.pt/grafana/ (UA network or VPN) |
 | Deployed application | http://deti-tqs-17.ua.pt (UA network or VPN) |
+| Staging (`Dev`) | http://deti-tqs-17.ua.pt:8081 (UA network or VPN) |
 | Product Specification report | [`docs/`](docs) |
 | QA Manual | [`docs/`](docs) |
 
@@ -142,6 +143,26 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compos
 Then open http://localhost/grafana/. The dashboard and the alerts are files in [`observability/`](observability);
 changes made in Grafana itself are not kept. The QA Manual ("Observability") explains the panels and the alerts.
 
+### Staging
+
+Every push to `Dev` that passes CI is deployed to the same VM by the `deploy-staging` job, as a second stack next to
+production: project `coastline-staging`, web UI on port 8081 (`STAGING_PORT`). [`docker-compose.staging.yml`](docker-compose.staging.yml)
+only changes the names and the port, so staging runs the production images with the same representative data, but
+with its own database, broker and secrets. Nothing done there reaches production.
+
+To promote what is on staging, check it there and merge the release pull request from `Dev` into `main`.
+`/actuator/info` shows which commit each one runs.
+
+The VM needs `~/coastline/.env.staging` once, with the same variables as `.env` but its own values. To start staging
+again from an empty database (for example after a migration that was renumbered before its release):
+
+```bash
+docker compose -p coastline-staging down -v   # staging only; production is the project "coastline"
+```
+
+The next push to `Dev`, or re-running its last `deploy-staging` job, creates it again.
+
+
 ### Representative data (CL-21)
 
 The deployed app also gets the synthetic, fictional data in
@@ -181,7 +202,7 @@ Every account starts as a tourist. An admin assigns the other roles:
 | `POST /api/hubs`, `POST /api/vehicles` | Operator, admin | Registers a hub or a vehicle (US5.1) |
 | `GET /api/hubs` | Operator, admin, municipality manager | Lists the hubs with their capacity and zone |
 | `GET /api/kpis?from=YYYY-MM-DD&to=YYYY-MM-DD&season=HIGH` | Municipality manager, admin | Business KPIs and technical metrics for the period (US8.1). `season` is optional (`CUSTOM` by default); 400 if the period ends before it starts or is longer than 366 days |
-| `/api/seasons/**`, `/api/zones/**` | Municipality manager, admin | The season calendar and the zone caps (US4.1), see below |
+| `/api/seasons/**`, `/api/zones/**`, `PUT /api/rules` | Municipality manager, admin | The season calendar and the zone caps (US4.1), speed limits and the maximum trip duration (US4.2), see below |
 | `GET /api/admin/users` | Admin | Lists accounts (email and role only) |
 | `PUT /api/admin/users/{email}/role` | Admin | Body `{"role": "OPERATOR"}`. Assignable: `TOURIST`, `OPERATOR`, `TECHNICIAN`, `MUNICIPALITY_MANAGER`. 400 for `ADMIN`, 404 for an unknown email, 409 if the account is an admin |
 
@@ -246,6 +267,9 @@ Payments go through a port with two adapters, chosen by `PAYMENT_PROVIDER`:
 | `GET /api/zones` | Municipality manager, admin | Each zone with its caps, today's season and cap, the vehicles parked in it now and its hubs |
 | `POST /api/zones`, `PUT /api/zones/{code}` | Municipality manager, admin | Adds or changes a zone; body: `{"code":"MARINA","name":"Marina","caps":{"low":10,"mid":15,"high":20,"event":20}}` (no `code` on `PUT`). 409 for an existing code |
 | `PUT /api/zones/{zone}/hubs/{hub}`, `DELETE ...` | Municipality manager, admin | Puts a hub into the zone (moving it from any other) or takes it out |
+| `PUT /api/zones/{code}/speed-limit` | Municipality manager, admin | The zone's own speed limit, 5 to 25 km/h (BR12); body: `{"speedLimitKmh":15}`, or `null` to follow the limit for other roads (US4.2) |
+| `GET /api/rules` | Public | The maximum trip duration (BR5), the speed limit for other roads and the limit that applies in each zone (BR12) |
+| `PUT /api/rules` | Municipality manager, admin | Changes them; body: `{"maxTripDurationMinutes":120,"defaultSpeedLimitKmh":25}` (30 to 480 minutes, 5 to 25 km/h). A trip keeps the maximum in force when it ends, so a change applies to trips that end afterwards and never alters an overtime charge already made |
 
 Periods cannot overlap, both of their days are included, and a day outside every period is `LOW`, so every date has
 exactly one season (BR8); the database refuses an overlap too. Each zone has a vehicle cap for every season. A trip
