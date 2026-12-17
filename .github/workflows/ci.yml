@@ -11,8 +11,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # Never cancel a run on main: it may be in the middle of a deployment.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # Never cancel a run on main or Dev: it may be in the middle of a deployment.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -167,6 +167,7 @@ jobs:
       - name: Check the production override and build its frontend image
         run: |
           docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.staging.yml config --quiet
           docker compose -f docker-compose.yml -f docker-compose.prod.yml build frontend
 
       # Q6 (CL-24): scan the images this project builds (the deployed ones; the frontend is its production image by
@@ -232,6 +233,51 @@ jobs:
       - name: Show container logs
         if: failure()
         run: docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml --env-file "$HOME/coastline/.env" logs --tail 200
+
+      - name: Remove dangling images
+        if: always()
+        run: docker image prune -f
+
+  # Staging (D5, CL-17): every push to Dev that passes CI is deployed to the same VM as a second, isolated stack.
+  # Promotion to production is the release pull request from Dev into main: this job is one of the checks of the
+  # commit it releases, so a failed staging deployment shows there in red. Secrets stay in ~/coastline/.env.staging.
+  deploy-staging:
+    name: deploy staging (deti-tqs-17)
+    runs-on: [self-hosted, deti-vm]
+    needs: [docker]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/Dev' }}
+    # not production's group: a waiting staging deployment must never replace a waiting production one
+    concurrency:
+      group: deploy-deti-vm-staging
+      cancel-in-progress: false
+    env:
+      COMPOSE_PROJECT_NAME: coastline-staging
+      COMPOSE_FILE: docker-compose.yml:docker-compose.prod.yml:docker-compose.staging.yml
+      GIT_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the VM has the staging settings
+        run: |
+          if [ ! -s "$HOME/coastline/.env.staging" ]; then
+            echo "::error::~/coastline/.env.staging is missing on the VM (see README, Staging)."
+            exit 1
+          fi
+          echo "COMPOSE_ENV_FILES=$HOME/coastline/.env.staging" >> "$GITHUB_ENV"
+
+      - name: Build and (re)start the staging stack
+        run: docker compose up -d --build --remove-orphans --wait --wait-timeout 300
+
+      - name: Smoke test through the staging entry point
+        run: |
+          get() { docker compose exec -T frontend wget -qO- "http://127.0.0.1$1"; }
+          get /api/vehicles/available > /dev/null
+          get /actuator/health | grep -q '"status":"UP"'
+          get /actuator/info | grep -q "$GIT_COMMIT"
+
+      - name: Show container logs
+        if: failure()
+        run: docker compose logs --tail 200
 
       - name: Remove dangling images
         if: always()
