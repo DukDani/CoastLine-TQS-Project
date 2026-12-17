@@ -51,7 +51,7 @@ All members are developers.
 | Xray test plan | _Set up in I2_ |
 | Static analysis (SonarCloud) | [backend](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-backend) · [simulator](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-simulator) (private projects: members of the `coastline-tqs` organization) |
 | API documentation (Swagger UI) | Deployed: http://deti-tqs-17.ua.pt/swagger-ui.html · Local: http://localhost:8080/swagger-ui.html |
-| Observability dashboard | _Planned for I4_ |
+| Observability dashboard (Grafana) | http://deti-tqs-17.ua.pt/grafana/ (UA network or VPN) |
 | Deployed application | http://deti-tqs-17.ua.pt (UA network or VPN) |
 | Staging (`Dev`) | http://deti-tqs-17.ua.pt:8081 (UA network or VPN) |
 | Product Specification report | [`docs/`](docs) |
@@ -119,7 +119,8 @@ runner installed on the VM (label `deti-vm`), since GitHub-hosted runners cannot
 university network. It runs:
 
 ```bash
-docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml   --env-file ~/coastline/.env up -d --build --remove-orphans --wait
+docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.observability.yml \
+  --env-file ~/coastline/.env up -d --build --remove-orphans --wait
 ```
 
 [`docker-compose.prod.yml`](docker-compose.prod.yml) serves the built web UI with nginx on port
@@ -127,6 +128,20 @@ docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml   -
 and the backend are not published. Credentials live only in `~/coastline/.env` on the VM, including
 `JWT_SECRET` (generate it once with `openssl rand -hex 32`) and the first admin's `ADMIN_EMAIL` and
 `ADMIN_PASSWORD`.
+
+### Observability dashboard (CL-24)
+
+[`docker-compose.observability.yml`](docker-compose.observability.yml) adds Prometheus, Grafana and node-exporter to
+the deployed stack. The dashboard is at `/grafana/`, behind the same nginx. The VM's `.env` needs
+`GRAFANA_ADMIN_PASSWORD` (the deployment stops without it); `GRAFANA_PUBLIC_VIEW=true` shows the dashboard, read
+only, without a login. To see it locally, set both in `.env` and run:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.observability.yml up -d --build --wait
+```
+
+Then open http://localhost/grafana/. The dashboard and the alerts are files in [`observability/`](observability);
+changes made in Grafana itself are not kept. The QA Manual ("Observability") explains the panels and the alerts.
 
 ### Staging
 
@@ -146,6 +161,7 @@ docker compose -p coastline-staging down -v   # staging only; production is the 
 ```
 
 The next push to `Dev`, or re-running its last `deploy-staging` job, creates it again.
+
 
 ### Representative data (CL-21)
 
