@@ -1,0 +1,71 @@
+# The SLOs of Product Specification 4.2, with the targets the KPI page uses (coastline.slo in application.yml).
+# As there, SLO1 is about POST /api/bookings and a 4xx answer is the client's error, so it does not count.
+groups:
+  - name: values
+    rules:
+      - record: coastline:booking_latency_seconds:p95
+        expr: >-
+          histogram_quantile(0.95, sum by (le) (rate(
+          http_server_requests_seconds_bucket{uri="/api/bookings",method="POST",status!~"4.."}[10m])))
+      - record: coastline:booking_error:ratio
+        expr: >-
+          (sum(rate(http_server_requests_seconds_count{uri="/api/bookings",method="POST",status=~"5.."}[10m])) or vector(0))
+          / sum(rate(http_server_requests_seconds_count{uri="/api/bookings",method="POST",status!~"4.."}[10m]))
+      - record: coastline:telemetry_lag_seconds:p95
+        expr: histogram_quantile(0.95, sum by (le) (rate(coastline_telemetry_lag_seconds_bucket[5m])))
+      # the fullest real disk, in case /var (Docker's data) is a partition of its own
+      - record: coastline:vm_disk_used:ratio
+        expr: >-
+          max(1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs",mountpoint!~"/boot.*"} / (node_filesystem_size_bytes > 1e9))
+
+  - name: slo-alerts
+    rules:
+      - alert: BookingLatencyAboveSlo
+        expr: coastline:booking_latency_seconds:p95 > 0.5
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "SLO1: booking p95 is {{ $value | humanizeDuration }}, above 500 ms"
+      - alert: BookingErrorRateAboveSlo
+        expr: coastline:booking_error:ratio > 0.01
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "SLO1: {{ $value | humanizePercentage }} of bookings fail, above 1 %"
+      - alert: TelemetryLagAboveSlo
+        expr: coastline:telemetry_lag_seconds:p95 > 5
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "SLO2: telemetry lag p95 is {{ $value | humanizeDuration }}, above 5 s"
+
+  - name: service-alerts
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.job }} does not answer"
+      - alert: TelemetryStopped
+        expr: sum(rate(coastline_telemetry_lag_seconds_count[5m])) == 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "No telemetry reading reached the backend in the last 5 minutes"
+      # increase() misses the first error: its series starts at 1. The "unless offset" half counts series that did
+      # not exist 10 minutes ago.
+      - alert: UnhandledErrors
+        expr: >-
+          sum((http_server_requests_seconds_count{status=~"5.."}
+          unless http_server_requests_seconds_count offset 10m)
+          or increase(http_server_requests_seconds_count{status=~"5.."}[10m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "The API answered 5xx in the last 10 minutes; see the Exceptions row and the backend log"
+      - alert: DiskAlmostFull
+        expr: coastline:vm_disk_used:ratio > 0.90
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "The VM's disk is {{ $value | humanizePercentage }} full"

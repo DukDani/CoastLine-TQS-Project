@@ -28,9 +28,19 @@ function problemMessage(error: unknown): string {
   return 'Não foi possível concluir o pedido. Tenta novamente.'
 }
 
-/** An unlock without a valid pass or single trip (BR6) points the tourist to the passes page. */
+/**
+ * An unlock without a valid pass or single trip (BR6) points the tourist to the passes page. A card that refuses the
+ * EUR 20 deposit of a pass's first unlock (BR7) is also a 402, told apart by the server's detail.
+ */
 function unlockMessage(error: unknown): ReactNode {
+  if (isAxiosError(error) && error.response?.status === 502) {
+    return 'O serviço de pagamentos não está disponível. Não foi cobrado nada e o veículo não foi desbloqueado; tenta mais tarde.'
+  }
   if (isAxiosError(error) && error.response?.status === 402) {
+    const detail = (error.response.data as { detail?: string } | undefined)?.detail ?? ''
+    if (detail.includes('deposit')) {
+      return 'O cartão do teu passe recusou a caução de 20 €, por isso o veículo não foi desbloqueado. Compra um passe com outro cartão.'
+    }
     return <>Precisas de um passe ou de uma viagem simples para desbloquear um veículo. <Link to="/passes" className="font-semibold underline">Comprar um passe</Link></>
   }
   return problemMessage(error)

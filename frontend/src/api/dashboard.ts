@@ -2,7 +2,8 @@ import { api } from './client'
 import type { Pass } from './passes'
 
 export type ChargeType = 'PASS' | 'DEPOSIT_HOLD' | 'OVERTIME'
-export type ChargeStatus = 'CHARGED' | 'HELD' | 'RELEASED'
+/** CHARGED and UNPAID are money owed (only CHARGED was paid); HELD, RELEASED and CAPTURED describe a deposit (BR7). */
+export type ChargeStatus = 'CHARGED' | 'UNPAID' | 'HELD' | 'RELEASED' | 'CAPTURED'
 
 /** A trip with its duration and cost so far; the cost is the overtime (BR5). */
 export interface DashboardTrip {

@@ -87,7 +87,8 @@ public class BookingService {
         }
         Vehicle vehicle = vehicles.findByCodeForUpdate(booking.getVehicleCode())
                 .orElseThrow(() -> new VehicleNotFoundException(booking.getVehicleCode()));
-        TripDto trip = trips.start(userEmail, vehicle);
+        // BR5: a booked trip may run until the booking ends
+        TripDto trip = trips.start(userEmail, vehicle, booking.getEndsAt());
         booking.markUnlocked();
         return trip;
     }

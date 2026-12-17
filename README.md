@@ -18,7 +18,7 @@ multi-day pass, and ride short trips between hubs. All names (town, operator, pe
 
 ### Architecture
 
-![General architecture](docs/general_architecture.png)
+![Logical architecture](docs/product-spec/diagrams/architecture.png)
 
 | Module | Tech | Purpose |
 |---|---|---|
@@ -51,8 +51,9 @@ All members are developers.
 | Xray test plan | _Set up in I2_ |
 | Static analysis (SonarCloud) | [backend](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-backend) · [simulator](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-simulator) (private projects: members of the `coastline-tqs` organization) |
 | API documentation (Swagger UI) | Deployed: http://deti-tqs-17.ua.pt/swagger-ui.html · Local: http://localhost:8080/swagger-ui.html |
-| Observability dashboard | _Planned for I4_ |
+| Observability dashboard (Grafana) | http://deti-tqs-17.ua.pt/grafana/ (UA network or VPN) |
 | Deployed application | http://deti-tqs-17.ua.pt (UA network or VPN) |
+| Staging (`Dev`) | http://deti-tqs-17.ua.pt:8081 (UA network or VPN) |
 | Product Specification report | [`docs/`](docs) |
 | QA Manual | [`docs/`](docs) |
 
@@ -118,7 +119,8 @@ runner installed on the VM (label `deti-vm`), since GitHub-hosted runners cannot
 university network. It runs:
 
 ```bash
-docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml   --env-file ~/coastline/.env up -d --build --remove-orphans --wait
+docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.observability.yml \
+  --env-file ~/coastline/.env up -d --build --remove-orphans --wait
 ```
 
 [`docker-compose.prod.yml`](docker-compose.prod.yml) serves the built web UI with nginx on port
@@ -126,6 +128,40 @@ docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml   -
 and the backend are not published. Credentials live only in `~/coastline/.env` on the VM, including
 `JWT_SECRET` (generate it once with `openssl rand -hex 32`) and the first admin's `ADMIN_EMAIL` and
 `ADMIN_PASSWORD`.
+
+### Observability dashboard (CL-24)
+
+[`docker-compose.observability.yml`](docker-compose.observability.yml) adds Prometheus, Grafana and node-exporter to
+the deployed stack. The dashboard is at `/grafana/`, behind the same nginx. The VM's `.env` needs
+`GRAFANA_ADMIN_PASSWORD` (the deployment stops without it); `GRAFANA_PUBLIC_VIEW=true` shows the dashboard, read
+only, without a login. To see it locally, set both in `.env` and run:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.observability.yml up -d --build --wait
+```
+
+Then open http://localhost/grafana/. The dashboard and the alerts are files in [`observability/`](observability);
+changes made in Grafana itself are not kept. The QA Manual ("Observability") explains the panels and the alerts.
+
+### Staging
+
+Every push to `Dev` that passes CI is deployed to the same VM by the `deploy-staging` job, as a second stack next to
+production: project `coastline-staging`, web UI on port 8081 (`STAGING_PORT`). [`docker-compose.staging.yml`](docker-compose.staging.yml)
+only changes the names and the port, so staging runs the production images with the same representative data, but
+with its own database, broker and secrets. Nothing done there reaches production.
+
+To promote what is on staging, check it there and merge the release pull request from `Dev` into `main`.
+`/actuator/info` shows which commit each one runs.
+
+The VM needs `~/coastline/.env.staging` once, with the same variables as `.env` but its own values. To start staging
+again from an empty database (for example after a migration that was renumbered before its release):
+
+```bash
+docker compose -p coastline-staging down -v   # staging only; production is the project "coastline"
+```
+
+The next push to `Dev`, or re-running its last `deploy-staging` job, creates it again.
+
 
 ### Representative data (CL-21)
 
@@ -166,7 +202,7 @@ Every account starts as a tourist. An admin assigns the other roles:
 | `POST /api/hubs`, `POST /api/vehicles` | Operator, admin | Registers a hub or a vehicle (US5.1) |
 | `GET /api/hubs` | Operator, admin, municipality manager | Lists the hubs with their capacity and zone |
 | `GET /api/kpis?from=YYYY-MM-DD&to=YYYY-MM-DD&season=HIGH` | Municipality manager, admin | Business KPIs and technical metrics for the period (US8.1). `season` is optional (`CUSTOM` by default); 400 if the period ends before it starts or is longer than 366 days |
-| `/api/seasons/**`, `/api/zones/**` | Municipality manager, admin | The season calendar and the zone caps (US4.1), see below |
+| `/api/seasons/**`, `/api/zones/**`, `PUT /api/rules` | Municipality manager, admin | The season calendar and the zone caps (US4.1), speed limits and the maximum trip duration (US4.2), see below |
 | `GET /api/admin/users` | Admin | Lists accounts (email and role only) |
 | `PUT /api/admin/users/{email}/role` | Admin | Body `{"role": "OPERATOR"}`. Assignable: `TOURIST`, `OPERATOR`, `TECHNICIAN`, `MUNICIPALITY_MANAGER`. 400 for `ADMIN`, 404 for an unknown email, 409 if the account is an admin |
 
@@ -205,7 +241,7 @@ history across reloads.
 | `GET /api/passes/offers` | Public | Today's season (BR8) and the price of each product, in euro cents |
 | `POST /api/passes` | Tourist | Buys a product at today's price; body: `{"product":"DAY","paymentMethod":"pm_card_visa"}`. 402 if the card is declined, 502 if the payment provider is not available (nothing is charged) |
 | `GET /api/passes` | Tourist | Lists the caller's passes with their state (`NOT_STARTED`, `ACTIVE`, `USED`, `EXPIRED`) |
-| `GET /api/dashboard` | Tourist | The caller's dashboard (US3.4): active and past trips with duration and overtime cost (BR5), current pass, and every charge (pass, deposit hold per BR7, overtime) with the total charged, in euro cents |
+| `GET /api/dashboard` | Tourist | The caller's dashboard (US3.4): active and past trips with duration and overtime cost (BR5), current pass, and every charge (pass; deposit per BR7, held, released or partly kept; overtime, charged or unpaid) with the total charged, in euro cents |
 
 Products are a single trip and day, 3-day and 7-day passes. Every date has exactly one season, `LOW`, `MID`, `HIGH`
 or `EVENT` (BR8); the prices per season are seeded by Flyway, and the season calendar is seeded too and then kept
@@ -221,6 +257,17 @@ Payments go through a port with two adapters, chosen by `PAYMENT_PROVIDER`:
 | `sandbox` (default) | An in-app test gateway, no key needed. `pm_card_chargeDeclined`, `pm_card_chargeDeclinedInsufficientFunds` and `pm_card_chargeDeclinedExpiredCard` are declined; any other token is approved |
 | `stripe` | Stripe test mode. Needs `STRIPE_SECRET_KEY` set to a test key (`sk_test_...`); the backend refuses to start with any other key. `StripePaymentGatewayIT` runs against Stripe only when that variable is set |
 
+Deposits and overtime (US2.2) use the same port and the card the pass was bought with:
+
+- **Deposit (BR7):** the first unlock of a pass holds EUR 20 on its card (a Stripe PaymentIntent with manual capture).
+  If the card refuses it, the unlock is refused (`402`). A job (`coastline.passes.deposit-settle-interval`, every
+  minute) settles a deposit once its pass has ended, a single trip when its trip ends: it is released, or the unpaid
+  overtime is taken from it and the rest released. Stripe lets an uncaptured hold lapse after about 7 days, so the
+  deposit of a 7-day pass can lapse before the pass ends; the sandbox has no such limit.
+- **Overtime (BR5):** charged when the trip ends, for every started minute past 120 minutes, or past the booking's end
+  if that comes first, once the 5 minute grace period is over. A refused charge does not stop the trip from ending; it
+  stays unpaid until the deposit is settled.
+
 ### Season calendar and zone caps (US4.1)
 
 | Endpoint | Who | What it does |
@@ -231,6 +278,9 @@ Payments go through a port with two adapters, chosen by `PAYMENT_PROVIDER`:
 | `GET /api/zones` | Municipality manager, admin | Each zone with its caps, today's season and cap, the vehicles parked in it now and its hubs |
 | `POST /api/zones`, `PUT /api/zones/{code}` | Municipality manager, admin | Adds or changes a zone; body: `{"code":"MARINA","name":"Marina","caps":{"low":10,"mid":15,"high":20,"event":20}}` (no `code` on `PUT`). 409 for an existing code |
 | `PUT /api/zones/{zone}/hubs/{hub}`, `DELETE ...` | Municipality manager, admin | Puts a hub into the zone (moving it from any other) or takes it out |
+| `PUT /api/zones/{code}/speed-limit` | Municipality manager, admin | The zone's own speed limit, 5 to 25 km/h (BR12); body: `{"speedLimitKmh":15}`, or `null` to follow the limit for other roads (US4.2) |
+| `GET /api/rules` | Public | The maximum trip duration (BR5), the speed limit for other roads and the limit that applies in each zone (BR12) |
+| `PUT /api/rules` | Municipality manager, admin | Changes them; body: `{"maxTripDurationMinutes":120,"defaultSpeedLimitKmh":25}` (30 to 480 minutes, 5 to 25 km/h). A trip keeps the maximum in force when it ends, so a change applies to trips that end afterwards and never alters an overtime charge already made |
 
 Periods cannot overlap, both of their days are included, and a day outside every period is `LOW`, so every date has
 exactly one season (BR8); the database refuses an overlap too. Each zone has a vehicle cap for every season. A trip

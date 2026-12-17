@@ -13,7 +13,8 @@ At the end of an iteration, a release pull request from `Dev` into `main`, title
 iteration's work to `main`, which is deployed. Merge it with **Create a merge commit**, not a squash, so `Dev` and
 `main` keep the same history.
 
-`main` and `Dev` are not protected on GitHub (private repository on the free plan). By team agreement nobody pushes to them directly: merges happen only through PRs with passing checks and one approval.
+`main` is protected on GitHub: merges need a pull request, one approval and green `backend`, `simulator`, `frontend` and
+`docker images` checks. `Dev` follows the same rules by team agreement: nobody pushes to it directly.
 
 ## Code style (summary)
 

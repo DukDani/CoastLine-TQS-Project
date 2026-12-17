@@ -1,8 +1,13 @@
 package pt.ua.coastline.dashboard;
 
-/** Whether a charge is money spent, or a deposit that is held or has been released (BR7). */
+/**
+ * Whether a charge is money spent (CHARGED) or overtime the card refused (UNPAID, BR5), or whether a deposit is held,
+ * released whole or had part of it kept for unpaid overtime (CAPTURED, BR7).
+ */
 public enum ChargeStatus {
     CHARGED,
+    UNPAID,
     HELD,
-    RELEASED
+    RELEASED,
+    CAPTURED
 }

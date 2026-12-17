@@ -16,13 +16,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class PassWallet {
 
     private final PassRepository passes;
+    private final DepositService deposits;
     private final Clock clock;
 
     /**
      * Uses a pass for an unlock at {@code unlockedAt}. A pass that has already started is used first, the one ending
      * soonest, so nothing new starts while a running pass still covers the ride; otherwise the oldest unused
-     * purchase, whose first unlock starts its validity (BR6) or uses up a single trip. Runs inside the unlock's
-     * transaction, so a refused unlock leaves the pass untouched.
+     * purchase, whose first unlock starts its validity (BR6) or uses up a single trip and holds the deposit (BR7).
+     * Runs inside the unlock's transaction, so a refused unlock leaves the pass untouched.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Pass useForUnlock(String userEmail, Instant unlockedAt) {
@@ -31,6 +32,7 @@ public class PassWallet {
                 .or(() -> notStarted(mine, unlockedAt))
                 .orElseThrow(() -> new NoValidPassException(userEmail));
         chosen.recordUnlock(unlockedAt, clock.getZone());
+        deposits.holdFor(chosen, unlockedAt);
         return chosen;
     }
 

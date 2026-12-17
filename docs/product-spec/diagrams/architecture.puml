@@ -1,0 +1,38 @@
+@startuml architecture
+!include style.iuml
+top to bottom direction
+skinparam nodesep 25
+skinparam ranksep 40
+actor "Tourist, operator, technician,\nmunicipality manager, admin" as People
+rectangle "Presentation layer" as PL #eaf5ea {
+  rectangle "Web UI" as UI
+}
+rectangle "Application layer (modular monolith)" as AL #eef4f9 {
+  rectangle "REST API: controllers, DTOs, access rules" as API
+  rectangle "Business modules" as BM #ffffff {
+    rectangle "**Accounts**\nidentity" as M1
+    rectangle "**Rides**\nbooking, trip,\ndashboard" as M2
+    rectangle "**Payments**\npass, billing,\npayment (port)" as M3
+    rectangle "**Seasonal rules**\nseason, zone, rules" as M4
+    rectangle "**Fleet**\nvehicle, hub,\nmaintenance" as M5
+    rectangle "**Monitoring**\nkpi" as M6
+    rectangle "**Telemetry**\ntelemetry (port)" as M7
+  }
+  rectangle "Payment adapters\nsandbox | Stripe" as PA #fdf3e7
+  rectangle "Telemetry adapter\nAMQP" as TA #fdf3e7
+}
+database "Data layer\nrelational database" as DB
+rectangle "Payment provider\n(test mode)" as PP #f3f3f3
+queue "Message broker" as MB
+rectangle "Fleet simulator\n(replaceable)" as SIM #f3f3f3
+
+People --> UI
+UI --> API : REST, JSON over HTTP
+API --> BM
+M3 --> PA : PaymentGateway
+TA -up-> M7 : TelemetryHandler
+PA --> PP : HTTPS
+MB -up-> TA : AMQP
+SIM -up-> MB : AMQP, JSON readings
+BM --> DB : SQL
+@enduml
