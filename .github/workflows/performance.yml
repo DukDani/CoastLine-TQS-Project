@@ -71,7 +71,7 @@ jobs:
 
       - name: Keep the k6 summary
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: k6-slo-summary-${{ github.run_number }}
           path: artifacts/k6-slo-summary.json
@@ -129,7 +129,7 @@ jobs:
 
       - name: Keep the k6 summary
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: k6-${{ inputs.profile }}-summary-${{ github.run_number }}
           path: artifacts/k6-${{ inputs.profile }}-summary.json
