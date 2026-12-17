@@ -198,4 +198,12 @@ class TouristDashboardServiceTest {
                 .containsExactly(ChargeType.OVERTIME, ChargeType.DEPOSIT_HOLD, ChargeType.PASS);
         assertThat(dashboard.totalChargedCents()).isEqualTo(1100);
     }
+
+    @Test
+    void aTripIsChargedUnderTheMaximumInForceWhenItEndedBR5() {
+        Trip trip = trip(1, "DB-001", NOW.minus(Duration.ofDays(1)), null, null);
+        trip.finish(trip.getStartedAt().plus(Duration.ofMinutes(100)), 90);
+
+        assertThat(service.dashboardOf(TOURIST).pastTrips().get(0).costCents()).isEqualTo(200);
+    }
 }

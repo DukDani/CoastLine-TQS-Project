@@ -73,4 +73,19 @@ public class ZoneController {
             @Valid @RequestBody ZoneChangeRequest request) {
         return service.change(code, request);
     }
+
+    @PutMapping("/{code}/speed-limit")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Set a zone's speed limit",
+            description = "MUNICIPALITY_MANAGER or ADMIN (US4.2). 5 to 25 km/h (BR12). An empty limit makes the zone "
+                    + "follow the limit for other roads; GET /api/rules shows the limit that applies.")
+    @ApiResponse(responseCode = "204", description = "Speed limit changed")
+    @ApiResponse(responseCode = "400", description = "A limit outside 5 to 25 km/h")
+    @ApiResponse(responseCode = "401", description = NO_TOKEN)
+    @ApiResponse(responseCode = "403", description = WRONG_ROLE)
+    @ApiResponse(responseCode = "404", description = "No zone with this code")
+    public void changeSpeedLimit(@Parameter(description = "Zone code", example = "BEACH") @PathVariable String code,
+            @Valid @RequestBody SpeedLimitRequest request) {
+        service.changeSpeedLimit(code, request.speedLimitKmh());
+    }
 }
