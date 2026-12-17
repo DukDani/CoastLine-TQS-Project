@@ -1,0 +1,47 @@
+@startuml ride-sequence
+!include style.iuml
+hide footbox
+actor Tourist
+participant "Web UI" as W
+participant "Backend" as B
+participant "Payment\nprovider" as P
+database "Database" as D
+queue "Broker" as Q
+participant "Fleet\nsimulator" as S
+
+== Unlock ==
+Tourist -> W : unlock EB-001
+W -> B : POST /api/trips
+B -> D : lock the vehicle, check status, battery\nand active trip (BR2, BR9)
+B -> D : choose the pass and record the unlock (BR6)
+opt first unlock of the pass
+  B -> P : hold EUR 20 (BR7)
+  P --> B : approved (declined: 402, no trip)
+end
+B -> D : vehicle IN_USE, trip started
+B --> W : 201 trip
+
+== Telemetry, all the time ==
+S -> Q : reading (battery, position, lock, fault)
+Q -> B : AMQP adapter calls TelemetryHandler
+B -> D : update the vehicle
+
+== End of trip and charge ==
+Tourist -> W : end trip
+W -> B : POST /api/trips/{id}/end
+B -> D : nearest hub within 30 m (BR4),\nthen hub capacity and zone cap (BR3)
+alt hub or zone full
+  B --> W : 409 with the nearest hub that has space
+else there is space
+  opt overtime (BR5)
+    B -> P : charge the overtime
+    P --> B : paid, or declined (kept as unpaid)
+  end
+  B -> D : trip ended, vehicle AVAILABLE or MAINTENANCE
+  B --> W : 200 trip
+end
+
+== After the pass ends, checked every minute ==
+B -> P : release the deposit, or capture unpaid overtime from it (BR7)
+B -> D : deposit RELEASED or CAPTURED
+@enduml

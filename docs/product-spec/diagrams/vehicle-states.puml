@@ -1,0 +1,24 @@
+@startuml vehicle-states
+!include style.iuml
+hide empty description
+state "Available" as A
+state "Reserved" as R
+state "In use" as U
+state "Maintenance" as M
+state "Inactive" as I
+state "Retired" as X
+[*] --> A : registered
+A --> R : booked
+R --> A : booking expired (BR11)\nor released by the operator
+A --> U : unlocked now
+R --> U : booking unlocked
+U --> A : trip ended at a hub
+U --> M : trip ended with low battery\nor a fault, or moved by the operator
+A --> M : low battery or fault (BR2),\nticket opened, or operator
+M --> A : last open ticket closed,\nor operator
+A --> I : deactivated
+I --> A : activated
+M --> X : retired
+I --> X : retired
+X --> [*]
+@enduml

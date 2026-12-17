@@ -9,6 +9,8 @@ import pt.ua.coastline.hub.HubSuggestion;
 import pt.ua.coastline.hub.OutsideHubException;
 import pt.ua.coastline.hub.ZoneFullException;
 import pt.ua.coastline.pass.NoValidPassException;
+import pt.ua.coastline.pass.PaymentDeclinedException;
+import pt.ua.coastline.payment.PaymentUnavailableException;
 import pt.ua.coastline.trip.ActiveTripException;
 import pt.ua.coastline.trip.TripController;
 import pt.ua.coastline.trip.TripAlreadyEndedException;
@@ -25,6 +27,20 @@ class RideExceptionHandler {
     @ExceptionHandler(NoValidPassException.class)
     ProblemDetail handleNoValidPass(NoValidPassException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.PAYMENT_REQUIRED, ex.getMessage());
+    }
+
+    /** BR7: 402 when the card refused the deposit of a pass's first unlock, so the vehicle stays locked. */
+    @ExceptionHandler(PaymentDeclinedException.class)
+    ProblemDetail handleDepositDeclined(PaymentDeclinedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.PAYMENT_REQUIRED,
+                "The deposit could not be held on your card, so the vehicle was not unlocked. " + ex.getMessage());
+    }
+
+    /** BR7: 502 when the payment provider could not hold the deposit; nothing was unlocked or charged. */
+    @ExceptionHandler(PaymentUnavailableException.class)
+    ProblemDetail handlePaymentUnavailable(PaymentUnavailableException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
+                "The payment provider is not available right now, so the vehicle was not unlocked. Try again later.");
     }
 
     /** BR4: 409 when the vehicle is not within 30 m of a hub (or its position is unknown). */

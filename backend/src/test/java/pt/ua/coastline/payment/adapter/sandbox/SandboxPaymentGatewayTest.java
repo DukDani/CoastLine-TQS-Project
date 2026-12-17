@@ -1,6 +1,8 @@
 package pt.ua.coastline.payment.adapter.sandbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -38,5 +40,36 @@ class SandboxPaymentGatewayTest {
     void everyApprovedChargeHasItsOwnReference() {
         assertThat(gateway.charge(paying("pm_card_visa")).reference())
                 .isNotEqualTo(gateway.charge(paying("pm_card_visa")).reference());
+    }
+
+    @Test
+    void aHoldOnATestCardIsApprovedWithItsOwnReference() {
+        PaymentResult result = gateway.hold(paying("pm_card_visa"));
+
+        assertThat(result.approved()).isTrue();
+        assertThat(result.reference()).startsWith("sandbox_hold_");
+    }
+
+    @Test
+    void aHoldOnADecliningTestCardIsDeclined() {
+        PaymentResult result = gateway.hold(paying("pm_card_chargeDeclined"));
+
+        assertThat(result.approved()).isFalse();
+        assertThat(result.declineReason()).isEqualTo("Your card was declined.");
+    }
+
+    @Test
+    void aCaptureOfAHoldIsApprovedUnderTheHoldsReference() {
+        assertThat(gateway.capture("sandbox_hold_1", 300)).isEqualTo(PaymentResult.approved("sandbox_hold_1"));
+    }
+
+    @Test
+    void aCaptureNeedsAPositiveAmount() {
+        assertThatThrownBy(() -> gateway.capture("sandbox_hold_1", 0)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aReleaseNeedsNothingFromTheSandbox() {
+        assertThatCode(() -> gateway.release("sandbox_hold_1")).doesNotThrowAnyException();
     }
 }

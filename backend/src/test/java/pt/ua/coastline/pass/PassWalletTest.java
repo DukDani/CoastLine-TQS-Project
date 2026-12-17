@@ -2,6 +2,8 @@ package pt.ua.coastline.pass;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -27,6 +29,9 @@ class PassWalletTest {
     @Mock
     private PassRepository passes;
 
+    @Mock
+    private DepositService deposits;
+
     private PassWallet wallet;
 
     private static Instant lisbon(String localDateTime) {
@@ -39,7 +44,7 @@ class PassWalletTest {
 
     @BeforeEach
     void setUp() {
-        wallet = new PassWallet(passes, Clock.fixed(UNLOCK, LISBON));
+        wallet = new PassWallet(passes, deposits, Clock.fixed(UNLOCK, LISBON));
     }
 
     @Test
@@ -47,6 +52,7 @@ class PassWalletTest {
         when(passes.findByUserEmailForUpdate(TOURIST)).thenReturn(List.of());
 
         assertThatThrownBy(() -> wallet.useForUnlock(TOURIST, UNLOCK)).isInstanceOf(NoValidPassException.class);
+        verifyNoInteractions(deposits);
     }
 
     @Test
@@ -59,6 +65,7 @@ class PassWalletTest {
         assertThat(used).isSameAs(day);
         assertThat(day.getStartedAt()).isEqualTo(UNLOCK);
         assertThat(day.getValidUntil()).isEqualTo(lisbon("2026-07-11T23:59:59"));
+        verify(deposits).holdFor(day, UNLOCK);
     }
 
     @Test

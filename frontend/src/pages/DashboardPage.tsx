@@ -23,14 +23,18 @@ const chargeName: Record<ChargeType, string> = {
 
 const chargeStatusStyle: Record<ChargeStatus, string> = {
   CHARGED: 'bg-slate-100 text-slate-700',
+  UNPAID: 'bg-red-50 text-red-700',
   HELD: 'bg-amber-50 text-amber-800',
   RELEASED: 'bg-emerald-50 text-emerald-700',
+  CAPTURED: 'bg-orange-50 text-orange-800',
 }
 
 const chargeStatusName: Record<ChargeStatus, string> = {
   CHARGED: 'Charged',
+  UNPAID: 'Unpaid',
   HELD: 'Held',
   RELEASED: 'Released',
+  CAPTURED: 'Partly kept',
 }
 
 const cardClass = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm'
@@ -103,7 +107,7 @@ export default function DashboardPage() {
         <article className={cardClass} aria-label="Total charged">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-700"><Receipt className="h-4 w-4" aria-hidden="true" />Total charged</h2>
           <p className="mt-3 text-2xl font-semibold text-slate-900">{euros.format(totalChargedCents / 100)}</p>
-          <p className="text-xs text-slate-500">Passes and overtime. Deposit holds are not included.</p>
+          <p className="text-xs text-slate-500">Passes and paid overtime. Deposit holds are not included; unpaid overtime is taken from the deposit when the pass ends.</p>
         </article>
       </div>
 

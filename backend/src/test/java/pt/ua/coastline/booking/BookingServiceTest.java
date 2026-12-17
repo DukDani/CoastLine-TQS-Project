@@ -188,7 +188,7 @@ class BookingServiceTest {
         TripDto trip = new TripDto(1L, "UB-001", NOW);
         when(bookings.findByIdForUpdate(7L)).thenReturn(Optional.of(booking));
         when(vehicles.findByCodeForUpdate("UB-001")).thenReturn(Optional.of(vehicle));
-        when(trips.start(ANA, vehicle)).thenReturn(trip);
+        when(trips.start(ANA, vehicle, booking.getEndsAt())).thenReturn(trip);
 
         assertThat(service.unlock(ANA, 7L)).isEqualTo(trip);
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.UNLOCKED);
@@ -235,7 +235,7 @@ class BookingServiceTest {
         Vehicle vehicle = vehicle(VehicleStatus.RESERVED, 80);
         when(bookings.findByIdForUpdate(7L)).thenReturn(Optional.of(booking));
         when(vehicles.findByCodeForUpdate("UB-001")).thenReturn(Optional.of(vehicle));
-        when(trips.start(ANA, vehicle)).thenThrow(new ActiveTripException(ANA));
+        when(trips.start(ANA, vehicle, booking.getEndsAt())).thenThrow(new ActiveTripException(ANA));
 
         assertThatThrownBy(() -> service.unlock(ANA, 7L)).isInstanceOf(ActiveTripException.class);
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.BOOKED);

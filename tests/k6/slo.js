@@ -21,6 +21,7 @@ const bookingFlowSuccessRate = new Rate('booking_flow_success_rate')
 const telemetryLagP95 = new Trend('telemetry_lag_p95_seconds', true)
 const telemetryReadingsPerSecond = new Trend('telemetry_readings_per_second', true)
 const telemetryRateGuard = new Rate('telemetry_rate_guard')
+const VEHICLE_PREFIX = __ENV.K6_VEHICLE_PREFIX || 'CL22NEXT-'
 
 export const options = {
   scenarios: {
@@ -104,7 +105,7 @@ export function setup() {
   }
 
   for (let index = 0; index < USERS; index += 1) {
-    const code = `CL22NEXT-${String(index + 1).padStart(3, '0')}`
+    const code = `${VEHICLE_PREFIX}${String(index + 1).padStart(3, '0')}`
     const vehicleResponse = http.post(
       `${BASE_URL}/api/vehicles`,
       JSON.stringify({ code, type: 'E_BIKE', hubCode: HUB_CODES[index % HUB_CODES.length] }),
@@ -123,10 +124,10 @@ export function setup() {
   }
   const available = availableResponse.json()
   const loadVehicles = Array.isArray(available)
-    ? available.filter((vehicle) => vehicle.code.startsWith('CL22NEXT-'))
+    ? available.filter((vehicle) => vehicle.code.startsWith(VEHICLE_PREFIX))
     : []
   if (loadVehicles.length < USERS) {
-    throw new Error(`SLO run requires at least ${USERS} available CL22NEXT vehicles; found ${loadVehicles.length}`)
+    throw new Error(`SLO run requires at least ${USERS} available ${VEHICLE_PREFIX} vehicles; found ${loadVehicles.length}`)
   }
 
   return {

@@ -65,6 +65,13 @@ public class ZoneService {
         return toDto(zone, calendar.currentSeason());
     }
 
+    /** BR12: the zone's own speed limit, or none so it follows the limit for other roads (US4.2). */
+    @Transactional
+    public void changeSpeedLimit(String code, Integer speedLimitKmh) {
+        Zone zone = zones.findByCode(code).orElseThrow(() -> new ZoneNotFoundException(code));
+        zone.changeSpeedLimit(speedLimitKmh);
+    }
+
     private ZoneDto toDto(Zone zone, Season today) {
         SeasonCaps seasonCaps = SeasonCaps.from(caps.findByKeyZoneCode(zone.getCode()));
         return new ZoneDto(zone.getCode(), zone.getName(), seasonCaps, today, seasonCaps.of(today),

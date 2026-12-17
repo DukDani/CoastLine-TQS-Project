@@ -1,6 +1,7 @@
 package pt.ua.coastline.payment.adapter.stripe;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -31,6 +32,24 @@ class StripePaymentGatewayIT {
 
         assertThat(result.approved()).isFalse();
         assertThat(result.declineReason()).isNotBlank();
+    }
+
+    @Test
+    void aHoldOnTheTestVisaCardCanBePartlyCaptured() {
+        PaymentResult hold = gateway.hold(request("pm_card_visa"));
+        assertThat(hold.approved()).isTrue();
+
+        PaymentResult capture = gateway.capture(hold.reference(), 300);
+
+        assertThat(capture.approved()).isTrue();
+    }
+
+    @Test
+    void aHoldOnTheTestVisaCardCanBeReleased() {
+        PaymentResult hold = gateway.hold(request("pm_card_visa"));
+        assertThat(hold.approved()).isTrue();
+
+        assertThatCode(() -> gateway.release(hold.reference())).doesNotThrowAnyException();
     }
 
     private static PaymentRequest request(String card) {

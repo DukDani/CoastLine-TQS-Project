@@ -1,6 +1,7 @@
 package pt.ua.coastline.trip;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -25,6 +26,7 @@ public class TripService {
     private final TripRepository trips;
     private final HubParkingService parking;
     private final PassWallet wallet;
+    private final OvertimeBilling overtime;
     private final Clock clock;
     private final int minBattery;
 
@@ -33,12 +35,14 @@ public class TripService {
             TripRepository trips,
             HubParkingService parking,
             PassWallet wallet,
+            OvertimeBilling overtime,
             Clock clock,
             @Value("${coastline.telemetry.low-battery-threshold:15}") int minBattery) {
         this.vehicles = vehicles;
         this.trips = trips;
         this.parking = parking;
         this.wallet = wallet;
+        this.overtime = overtime;
         this.clock = clock;
         this.minBattery = minBattery;
     }
@@ -63,6 +67,12 @@ public class TripService {
      */
     @Transactional
     public TripDto start(String userEmail, Vehicle vehicle) {
+        return start(userEmail, vehicle, null);
+    }
+
+    /** As {@link #start(String, Vehicle)} for a booked vehicle: the trip may run until the booking ends (BR5). */
+    @Transactional
+    public TripDto start(String userEmail, Vehicle vehicle, Instant bookedUntil) {
         if (trips.existsByUserEmailAndEndedAtIsNull(userEmail)) {
             throw new ActiveTripException(userEmail);
         }
@@ -83,7 +93,7 @@ public class TripService {
                 clock.instant());
         try {
             // flush here so the database's unique active-trip indexes are checked inside this try
-            return TripDto.from(trips.saveAndFlush(new Trip(vehicle.getCode(), userEmail, clock.instant(), pass.getId())));
+            return TripDto.from(trips.saveAndFlush(new Trip(vehicle.getCode(), userEmail, clock.instant(), pass.getId(), bookedUntil)));
         } catch (DataIntegrityViolationException e) {
             // two unlocks by the same tourist at the same time: the database decides, the loser gets BR9's answer
             throw new ActiveTripException(userEmail);
@@ -109,7 +119,8 @@ public class TripService {
 
     /**
      * Ends only the caller's active trip and returns its vehicle to a safe locked state. The trip can end only
-     * where the vehicle is at a hub that has space (US3.3: BR4, BR3); otherwise it stays active.
+     * where the vehicle is at a hub that has space (US3.3: BR4, BR3); otherwise it stays active. Its overtime is
+     * charged as it ends (BR5).
      */
     @Transactional
     public TripDto finish(String userEmail, Long tripId) {
@@ -142,7 +153,9 @@ public class TripService {
             }
         }
         vehicle.setLocked(true);
-        trip.finish(clock.instant());
+        // the trip keeps today's maximum, so changing it later never alters this trip's overtime (BR5)
+        trip.finish(clock.instant(), overtime.currentMaxMinutes());
+        overtime.chargeFor(trip);
         return TripDto.from(trip);
     }
 }

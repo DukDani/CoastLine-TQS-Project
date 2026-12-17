@@ -1,0 +1,89 @@
+# Observability of the deployed stack (CL-24, course practice D6): Prometheus collects the metrics and evaluates the
+# SLO alerts, Grafana shows them at /grafana/ behind the web UI's nginx. Added to the production files:
+#   docker compose -p coastline -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.observability.yml \
+#     --env-file ~/coastline/.env up -d --build --wait
+# Nothing here publishes a port. The configuration is copied into the images, not mounted: the runner's checkout
+# changes with every job, and a running container must not change with it.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+
+  prometheus:
+    build:
+      context: ./observability/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # whichever comes first; keeps the VM's disk safe
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=1GB
+    volumes:
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:9090/-/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      - coastline-network
+
+  grafana:
+    build:
+      context: ./observability/grafana
+    environment:
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://deti-tqs-17.ua.pt/grafana/}
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in the .env file}
+      # true lets anyone who reaches the site see the dashboards (read only) without logging in
+      GF_AUTH_ANONYMOUS_ENABLED: ${GRAFANA_PUBLIC_VIEW:-false}
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # panels load in parallel; without it SQLite answers some of them "database is locked"
+      GF_DATABASE_WAL: "true"
+      GF_LIVE_MAX_CONNECTIONS: "0"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/grafana/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      - coastline-network
+
+  # CPU, memory and disk of the VM itself; reads the host's files, read only
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/host/root
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      - coastline-network
+
+volumes:
+  prometheus-data:
+  grafana-data:

@@ -1,11 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { CalendarRange, MapPinned, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { CalendarRange, Gauge, MapPinned, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { isAxiosError } from 'axios'
 import {
   addSeasonPeriod,
   addZone,
   changeSeasonPeriod,
+  changeTripRules,
   changeZone,
+  changeZoneSpeedLimit,
+  getTripRules,
   listHubs,
   listSeasonPeriods,
   listZones,
@@ -18,7 +21,9 @@ import {
   type SeasonCaps,
   type SeasonPeriod,
   type SeasonPeriodInput,
+  type TripRules,
   type Zone,
+  type ZoneSpeedLimit,
 } from '../api/seasonalRules'
 
 const inputClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-100'
@@ -236,11 +241,96 @@ function NewZoneForm({ onSaved, onError }: { onSaved: (message: string) => void,
   )
 }
 
+function ZoneSpeedRow({ limit, onSaved, onError }: {
+  limit: ZoneSpeedLimit
+  onSaved: (message: string) => void
+  onError: (message: string) => void
+}) {
+  const [value, setValue] = useState(limit.ownLimit ? String(limit.speedLimitKmh) : '')
+
+  const save = async () => {
+    try {
+      const kmh = value === '' ? null : Number(value)
+      await changeZoneSpeedLimit(limit.zoneCode, kmh)
+      onSaved(kmh === null
+        ? `Zona ${limit.zoneName} segue o limite das outras vias.`
+        : `Zona ${limit.zoneName} limitada a ${kmh} km/h.`)
+    } catch (error) {
+      onError(problemMessage(error, 'Não foi possível guardar o limite de velocidade.'))
+    }
+  }
+
+  return (
+    <tr>
+      <td className="px-4 py-3 font-medium text-slate-800">{limit.zoneName} <span className="text-xs text-slate-400">{limit.zoneCode}</span></td>
+      <td className="px-4 py-3 text-slate-600">{limit.speedLimitKmh} km/h{limit.ownLimit ? '' : ' (other roads)'}</td>
+      <td className="px-4 py-3">
+        <div className="flex items-center gap-2">
+          <input type="number" min={5} max={25} value={value} placeholder="Other roads" aria-label={`Speed limit of ${limit.zoneName}`}
+            onChange={(event) => setValue(event.target.value)} className={`${inputClass} w-32`} />
+          <button type="button" onClick={() => void save()} className={quietButton}>Save</button>
+        </div>
+      </td>
+    </tr>
+  )
+}
+
+function TripRulesSection({ rules, onSaved, onError }: {
+  rules: TripRules
+  onSaved: (message: string) => void
+  onError: (message: string) => void
+}) {
+  const [maxMinutes, setMaxMinutes] = useState(rules.maxTripDurationMinutes)
+  const [roadsKmh, setRoadsKmh] = useState(rules.defaultSpeedLimitKmh)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    try {
+      await changeTripRules(maxMinutes, roadsKmh)
+      onSaved(`Duração máxima de ${maxMinutes} min e ${roadsKmh} km/h nas outras vias.`)
+    } catch (error) {
+      onError(problemMessage(error, 'Não foi possível guardar as regras.'))
+    }
+  }
+
+  return (
+    <section aria-labelledby="speed-heading" className="space-y-3">
+      <h2 id="speed-heading" className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+        <Gauge className="h-5 w-5 text-sky-700" aria-hidden="true" /> Speed limits and trip duration
+      </h2>
+      <p className="text-sm text-slate-500">Limits are 5 to 25 km/h; a zone without its own limit follows the one for other roads. Trips longer than the maximum (plus 5 minutes of grace) are charged overtime.</p>
+      <form onSubmit={(event) => void submit(event)} aria-label="Change trip rules"
+        className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <label className="text-xs font-medium text-slate-600">Maximum trip duration (minutes)
+          <input type="number" min={30} max={480} required value={maxMinutes}
+            onChange={(event) => setMaxMinutes(Number(event.target.value))} className={`${inputClass} mt-1`} />
+        </label>
+        <label className="text-xs font-medium text-slate-600">Speed limit on other roads (km/h)
+          <input type="number" min={5} max={25} required value={roadsKmh}
+            onChange={(event) => setRoadsKmh(Number(event.target.value))} className={`${inputClass} mt-1`} />
+        </label>
+        <button type="submit" className={primaryButton}>Save</button>
+      </form>
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <tr><th className="px-4 py-3">Zone</th><th className="px-4 py-3">Limit now</th><th className="px-4 py-3">Own limit (empty: other roads)</th></tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {rules.zones.map((limit) => <ZoneSpeedRow key={`${limit.zoneCode}-${limit.speedLimitKmh}-${limit.ownLimit}`} limit={limit} onSaved={onSaved} onError={onError} />)}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
 /** US4.1: the municipality manager's backoffice for the season calendar (BR8) and the zone caps (BR3). */
 export default function SeasonalRulesPage() {
   const [periods, setPeriods] = useState<SeasonPeriod[]>([])
   const [zones, setZones] = useState<Zone[]>([])
   const [hubs, setHubs] = useState<Hub[]>([])
+  const [tripRules, setTripRules] = useState<TripRules | null>(null)
   const [editing, setEditing] = useState<SeasonPeriod | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -248,12 +338,13 @@ export default function SeasonalRulesPage() {
 
   useEffect(() => {
     let active = true
-    Promise.all([listSeasonPeriods(), listZones(), listHubs()])
-      .then(([nextPeriods, nextZones, nextHubs]) => {
+    Promise.all([listSeasonPeriods(), listZones(), listHubs(), getTripRules()])
+      .then(([nextPeriods, nextZones, nextHubs, nextRules]) => {
         if (!active) return
         setPeriods(nextPeriods)
         setZones(nextZones)
         setHubs(nextHubs)
+        setTripRules(nextRules)
       })
       .catch((requestError: unknown) => {
         if (active) setError(problemMessage(requestError, 'Não foi possível carregar as regras sazonais.'))
@@ -338,6 +429,8 @@ export default function SeasonalRulesPage() {
           <NewZoneForm onSaved={saved} onError={failed} />
         </div>
       </section>
+
+      {tripRules && <TripRulesSection key={version} rules={tripRules} onSaved={saved} onError={failed} />}
     </div>
   )
 }

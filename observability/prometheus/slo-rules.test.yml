@@ -1,0 +1,135 @@
+# Run by the image build: promtool test rules slo-rules.test.yml
+rule_files:
+  - slo-rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: bookings slower than 500 ms fire the latency alert only after 5 minutes
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{uri="/api/bookings",method="POST",status="201",le="0.5"}'
+        values: '0+1x30'
+      - series: 'http_server_requests_seconds_bucket{uri="/api/bookings",method="POST",status="201",le="1.0"}'
+        values: '0+10x30'
+      - series: 'http_server_requests_seconds_bucket{uri="/api/bookings",method="POST",status="201",le="+Inf"}'
+        values: '0+10x30'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: BookingLatencyAboveSlo
+      - eval_time: 20m
+        alertname: BookingLatencyAboveSlo
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "SLO1: booking p95 is 972.2ms, above 500 ms"
+
+  - name: one failed booking in 20 breaks the error SLO, refused bookings (409) do not count
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{uri="/api/bookings",method="POST",status="201"}'
+        values: '0+19x30'
+      - series: 'http_server_requests_seconds_count{uri="/api/bookings",method="POST",status="500"}'
+        values: '0+1x30'
+      - series: 'http_server_requests_seconds_count{uri="/api/bookings",method="POST",status="409"}'
+        values: '0+80x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: BookingErrorRateAboveSlo
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "SLO1: 5% of bookings fail, above 1 %"
+
+  - name: healthy bookings with refusals fire nothing
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{uri="/api/bookings",method="POST",status="201"}'
+        values: '0+19x30'
+      - series: 'http_server_requests_seconds_count{uri="/api/bookings",method="POST",status="409"}'
+        values: '0+80x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: BookingErrorRateAboveSlo
+      - eval_time: 20m
+        alertname: UnhandledErrors
+
+  - name: late readings break SLO2
+    interval: 1m
+    input_series:
+      - series: 'coastline_telemetry_lag_seconds_bucket{le="5.0"}'
+        values: '0+0x30'
+      - series: 'coastline_telemetry_lag_seconds_bucket{le="10.0"}'
+        values: '0+60x30'
+      - series: 'coastline_telemetry_lag_seconds_bucket{le="+Inf"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: TelemetryLagAboveSlo
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "SLO2: telemetry lag p95 is 9.75s, above 5 s"
+
+  - name: a silent simulator and a stopped broker are noticed
+    interval: 1m
+    input_series:
+      - series: 'coastline_telemetry_lag_seconds_count'
+        values: '0+60x5 300x25'
+      - series: 'up{job="rabbitmq",instance="rabbitmq:15692"}'
+        values: '1x5 0x25'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TelemetryStopped
+      - eval_time: 20m
+        alertname: TelemetryStopped
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "No telemetry reading reached the backend in the last 5 minutes"
+      - eval_time: 20m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: rabbitmq, instance: "rabbitmq:15692"}
+            exp_annotations:
+              summary: "rabbitmq does not answer"
+
+  - name: a single 500 is noticed, and forgotten after 10 minutes
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{uri="/api/trips",method="POST",status="500",exception="X"}'
+        values: '_x5 1x25'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: UnhandledErrors
+      - eval_time: 6m
+        alertname: UnhandledErrors
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "The API answered 5xx in the last 10 minutes; see the Exceptions row and the backend log"
+      - eval_time: 20m
+        alertname: UnhandledErrors
+
+  - name: the fullest disk counts, not /boot
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_size_bytes{fstype="ext4",mountpoint="/"}'
+        values: '50e9x30'
+      - series: 'node_filesystem_avail_bytes{fstype="ext4",mountpoint="/"}'
+        values: '25e9x30'
+      - series: 'node_filesystem_size_bytes{fstype="ext4",mountpoint="/var"}'
+        values: '50e9x30'
+      - series: 'node_filesystem_avail_bytes{fstype="ext4",mountpoint="/var"}'
+        values: '2.5e9x30'
+      - series: 'node_filesystem_size_bytes{fstype="ext4",mountpoint="/boot"}'
+        values: '2e9x30'
+      - series: 'node_filesystem_avail_bytes{fstype="ext4",mountpoint="/boot"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DiskAlmostFull
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "The VM's disk is 95% full"

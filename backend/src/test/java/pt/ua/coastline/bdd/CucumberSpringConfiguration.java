@@ -9,10 +9,14 @@ import org.springframework.context.annotation.Primary;
 import pt.ua.coastline.TestcontainersConfiguration;
 
 @CucumberContextConfiguration
-// the booking expiry job runs only when a scenario asks for it, not in the background (BR11 scenarios)
+// the booking expiry and deposit settlement jobs run only when a scenario asks for them, not in the background
+// (BR11 and BR7 scenarios)
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "coastline.booking.expiry-check-interval=PT24H")
+        properties = {
+            "coastline.booking.expiry-check-interval=PT24H",
+            "coastline.passes.deposit-settle-interval=PT24H"
+        })
 @Import({TestcontainersConfiguration.class, CucumberSpringConfiguration.MaintenanceClockTestConfiguration.class})
 public class CucumberSpringConfiguration {
 

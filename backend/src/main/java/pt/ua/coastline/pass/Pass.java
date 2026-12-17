@@ -54,14 +54,39 @@ public class Pass {
     @Column(name = "valid_until")
     private Instant validUntil;
 
+    /**
+     * The card's payment method the pass was bought with (a provider token, never card data). The deposit is held on
+     * it (BR7) and overtime charged to it (BR5); empty for passes bought before deposits existed.
+     */
+    @Column(name = "payment_method")
+    private String paymentMethod;
+
     public Pass(String userEmail, PassProduct product, Season season, int priceCents, String paymentReference,
             Instant purchasedAt) {
+        this(userEmail, product, season, priceCents, paymentReference, purchasedAt, null);
+    }
+
+    public Pass(String userEmail, PassProduct product, Season season, int priceCents, String paymentReference,
+            Instant purchasedAt, String paymentMethod) {
         this.userEmail = userEmail;
         this.product = product;
         this.season = season;
         this.priceCents = priceCents;
         this.paymentReference = paymentReference;
         this.purchasedAt = purchasedAt;
+        this.paymentMethod = paymentMethod;
+    }
+
+    /**
+     * Whether the pass is over at {@code now}, so its deposit can be settled (BR7). A single trip ends with the trip
+     * it paid for, which only the trips know, so {@code tripRunning} says whether that trip is still going.
+     */
+    public boolean hasEndedAt(Instant now, boolean tripRunning) {
+        PassStatus status = statusAt(now);
+        if (status == PassStatus.USED) {
+            return !tripRunning;
+        }
+        return status == PassStatus.EXPIRED;
     }
 
     public PassStatus statusAt(Instant now) {

@@ -145,4 +145,23 @@ class ZoneServiceTest {
         assertThatThrownBy(() -> service.change("NOWHERE", new ZoneChangeRequest("X", S4_BEACH)))
                 .isInstanceOf(ZoneNotFoundException.class);
     }
+
+    @Test
+    void aZoneGetsItsOwnSpeedLimitOrFollowsOtherRoadsAgainBR12() {
+        Zone beach = new Zone("BEACH", "Beach");
+        when(zones.findByCode("BEACH")).thenReturn(Optional.of(beach));
+
+        service.changeSpeedLimit("BEACH", 15);
+        assertThat(beach.getSpeedLimitKmh()).isEqualTo(15);
+
+        service.changeSpeedLimit("BEACH", null);
+        assertThat(beach.getSpeedLimitKmh()).isNull();
+    }
+
+    @Test
+    void theSpeedLimitOfAnUnknownZoneCannotBeSet() {
+        when(zones.findByCode("NOWHERE")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.changeSpeedLimit("NOWHERE", 15)).isInstanceOf(ZoneNotFoundException.class);
+    }
 }
