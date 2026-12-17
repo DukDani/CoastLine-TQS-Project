@@ -83,7 +83,7 @@ export default function RidesPage() {
   const [endsAt, setEndsAt] = useState(() => localDateTime(new Date(Date.now() + 70 * 60_000)))
   const [bookings, setBookings] = useState<Booking[]>([])
   const [trips, setTrips] = useState<Trip[]>([])
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(() => Date.now())
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ReactNode>(null)
@@ -96,7 +96,6 @@ export default function RidesPage() {
 
   useEffect(() => {
     let active = true
-    setLoading(true)
     Promise.all([
       getAvailableVehicles(selectedHub || undefined, selectedType || undefined),
       getAvailableVehicles(),
@@ -214,13 +213,13 @@ export default function RidesPage() {
 
       <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:p-5">
         <label className="block space-y-2 text-xs font-semibold text-slate-600">Hub
-          <select className={inputClass} value={selectedHub} onChange={(event) => setSelectedHub(event.target.value)}>
+          <select className={inputClass} value={selectedHub} onChange={(event) => { setLoading(true); setSelectedHub(event.target.value) }}>
             <option value="">All hubs</option>
             {hubs.map((hub) => <option key={hub.code} value={hub.code}>{hub.name} · {hub.code}</option>)}
           </select>
         </label>
         <label className="block space-y-2 text-xs font-semibold text-slate-600">Vehicle type
-          <select className={inputClass} value={selectedType} onChange={(event) => setSelectedType(event.target.value as VehicleType | '')}>
+          <select className={inputClass} value={selectedType} onChange={(event) => { setLoading(true); setSelectedType(event.target.value as VehicleType | '') }}>
             <option value="">All types</option>
             {vehicleTypes.map((type) => <option key={type} value={type}>{vehicleLabel(type)}</option>)}
           </select>

@@ -3,16 +3,20 @@ package pt.ua.coastline.common;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.web.client.RestClient;
+
 import pt.ua.coastline.TestcontainersConfiguration;
 
 /**
@@ -24,6 +28,8 @@ import pt.ua.coastline.TestcontainersConfiguration;
 @AutoConfigureMetrics
 @Import(TestcontainersConfiguration.class)
 class ObservabilityIT {
+    @Autowired
+    private Environment environment;
 
     private static final ParameterizedTypeReference<Map<String, Object>> JSON_OBJECT = new ParameterizedTypeReference<>() { };
 
@@ -66,13 +72,19 @@ class ObservabilityIT {
                 .contains("hikaricp_connections_active");
     }
 
+    @Test
+    void onlyApprovedActuatorEndpointsAreConfiguredForExposure() {
+        assertThat(environment.getProperty("management.endpoints.web.exposure.include"))
+                .isEqualTo("health,info,prometheus");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"/actuator/env", "/actuator/beans", "/actuator/configprops", "/actuator/heapdump",
             "/actuator/loggers", "/actuator/mappings"})
-    void otherActuatorEndpointsAreNotExposed(String path) {
+    void otherActuatorEndpointsAreBlockedForAnonymousRequests(String path) {
         HttpStatusCode status = client().get().uri(path)
                 .exchange((request, response) -> response.getStatusCode());
 
-        assertThat(status.value()).isEqualTo(404);
+        assertThat(status.value()).isEqualTo(401);
     }
 }

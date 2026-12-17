@@ -288,3 +288,35 @@ jobs:
       - name: Remove dangling images
         if: always()
         run: docker image prune -f
+
+  k6-staging:
+    name: k6 on the deployed VM
+    runs-on: [self-hosted, deti-vm]
+    needs: [deploy]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run k6 against the VM
+        run: |
+          export K6_BASE_URL=http://deti-tqs-17.ua.pt
+          export K6_ADMIN_EMAIL="$(grep '^ADMIN_EMAIL=' "$HOME/coastline/.env" | cut -d= -f2-)"
+          export K6_ADMIN_PASSWORD="$(grep '^ADMIN_PASSWORD=' "$HOME/coastline/.env" | cut -d= -f2-)"
+          export K6_LOAD_PASSWORD="$(openssl rand -hex 24)"
+          export K6_LOAD_EMAIL_PREFIX="k6-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-"
+          export K6_VEHICLE_PREFIX="K6-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-"
+          echo "::add-mask::$K6_ADMIN_PASSWORD"
+          mkdir -p artifacts
+          docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -v "$PWD:/work" -w /work \
+            -e K6_BASE_URL -e K6_ADMIN_EMAIL -e K6_ADMIN_PASSWORD \
+            -e K6_LOAD_PASSWORD -e K6_LOAD_EMAIL_PREFIX -e K6_VEHICLE_PREFIX \
+            grafana/k6:1.3.0 run tests/k6/slo.js
+
+      - name: Keep the k6 summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-staging-summary
+          path: artifacts/k6-slo-summary.json

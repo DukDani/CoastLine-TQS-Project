@@ -100,6 +100,11 @@ class AuthControllerTest {
     }
 
     @Test
+    void anEndpointWithoutAnExplicitSecurityRuleIsDenied() throws Exception {
+        mvc.perform(get("/api/not-configured")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void theAccountIsReturnedForAValidToken() throws Exception {
         when(loginService.account("ana@example.com")).thenReturn(new AccountDto("ana@example.com", Role.TOURIST));
 
