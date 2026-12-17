@@ -69,13 +69,14 @@ class OpenApiDocumentIT {
                 "patch /api/maintenance/tickets/{id}/complete",
                 "get /api/seasons/periods", "post /api/seasons/periods", "put /api/seasons/periods/{id}",
                 "delete /api/seasons/periods/{id}", "get /api/zones", "post /api/zones", "put /api/zones/{code}",
-                "put /api/zones/{zoneCode}/hubs/{hubCode}", "delete /api/zones/{zoneCode}/hubs/{hubCode}");
+                "put /api/zones/{zoneCode}/hubs/{hubCode}", "delete /api/zones/{zoneCode}/hubs/{hubCode}",
+                "put /api/zones/{code}/speed-limit", "put /api/rules");
         assertThat(protectedOperations).allSatisfy(operation ->
                 assertThat(operation(operation).get("security")).as(operation)
                         .isEqualTo(List.of(Map.of("bearerAuth", List.of()))));
 
         assertThat(List.of("post /api/auth/signup", "post /api/auth/login", "get /api/vehicles/available",
-                "get /api/passes/offers")).allSatisfy(operation ->
+                "get /api/passes/offers", "get /api/rules")).allSatisfy(operation ->
                 assertThat(operation(operation)).as(operation).doesNotContainKey("security"));
     }
 

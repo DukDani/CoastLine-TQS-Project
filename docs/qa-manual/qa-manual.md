@@ -2,9 +2,9 @@
 title: "CoastLine: quality manual"
 subtitle: "Teste e Qualidade de Software, Group 35, Iteration 5 (final)"
 author:
-  - "Daniel Duque (NMEC ______)"
-  - "Guilherme Martins (NMEC ______)"
-  - "Pedro Rocha (NMEC ______)"
+  - "Daniel Duque (NMEC 124880)"
+  - "Guilherme Martins (NMEC 125260)"
+  - "Pedro Rocha (NMEC 125296)"
 date: "v2026-12-16"
 lang: en
 toc: true
@@ -148,6 +148,7 @@ has the full rules, shared by people and AI agents. The key choices are:
 - **Tests.** New logic comes with unit tests, new adapters and persistence with integration tests, and stories with
   Gherkin scenarios. A bug fix includes a test that fails before the fix.
 - **Data.** Only synthetic data. No secrets or personal data in the repository, in prompts or in logs.
+
 
 ## Code review
 

@@ -35,5 +35,7 @@ updates:
       - /backend
       - /simulator
       - /frontend
+      - /observability/grafana
+      - /observability/prometheus
     schedule:
       interval: weekly
