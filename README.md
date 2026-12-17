@@ -6,15 +6,15 @@
 
 **CoastLine** is a light-mobility *fleet-as-a-service* platform that helps tourists get around a
 coastal town whose population grows sharply in summer. Under a municipal concession, a specialized
-operator runs a fleet of e-bikes and e-scooters between hubs at the beach, the historic center, the
+operator runs a fleet of e-bikes, e-scooters, cargo bikes and adapted bikes between hubs at the beach, the historic center, the
 marina and the main transport stops. Visitors sign up as guests, buy a single trip, a day pass or a
 multi-day pass, and ride short trips between hubs. All names (town, operator, people) are fictional.
 
 > **Concretization:** municipal concession focused on tourist transport. The operator keeps the fleet
 > and its maintenance within an SLA that is stricter in high season; the municipality sets the rules of
-> use (season calendar, caps per zone, speed limits, hub capacity) and follows the service through KPIs.
+> use (season calendar, caps per zone, speed limits, maximum trip duration) and follows the service through KPIs.
 > What sets CoastLine apart is seasonality: prices, zone caps and SLA deadlines change automatically
-> with the season. Details in the [Product Specification report](docs/).
+> with the season. Details in the [Product Specification report](docs/CoastLine-%20Product%20Specs%20report%20(Final)%20-%20G35.pdf).
 
 ### Architecture
 
@@ -27,35 +27,40 @@ multi-day pass, and ride short trips between hubs. All names (town, operator, pe
 | [`simulator/`](simulator) | Spring Boot 4 · Java 21 | Fleet telemetry simulator, publishes to RabbitMQ |
 | RabbitMQ | `rabbitmq:4-management` | Integration interface for telemetry ([contract](docs/telemetry-contract.md)) |
 
-Walking-skeleton slice: **simulator → RabbitMQ → backend telemetry adapter → Postgres → `GET /api/vehicles` → Fleet page**.
+A modular monolith with ports and adapters at its integration points: telemetry arrives over RabbitMQ through one
+adapter, and payments go through a port with a sandbox and a Stripe test-mode adapter. nginx serves the web UI and
+proxies the API. The [Product Specification report](docs/CoastLine-%20Product%20Specs%20report%20(Final)%20-%20G35.pdf), section 4, has the full architecture.
+
+### Status
+
+All 16 user stories of the MVP are implemented and covered by Gherkin scenarios. The known limitations are listed in
+section 1.2 of the Product Specification report.
 
 ## 2. Project team
 
-| Name | Role |
-|---|---|
-| Daniel Duque | Team Coordinator |
-| Guilherme Martins | Product Owner |
-| _Vacant (see note)_ | QA Engineer |
-| Pedro Rocha | DevOps Master |
+| Name | Student number | Role |
+|---|---|---|
+| Daniel Duque | 124880 | Team Coordinator |
+| Guilherme Martins | 125260 | Product Owner |
+| Pedro Rocha | 125296 | DevOps Master |
 
-All members are developers.
-
-> The team was formed with four members, but the fourth has not joined. The teaching staff is
-> reviewing the team composition; the QA Engineer role will be assigned once that is settled.
+All members are developers. The team was formed with four members, but the fourth never joined, so the three members
+share the QA Engineer's duties.
 
 ## 3. Project bookmarks
 
 | Resource | Link |
 |---|---|
 | Jira backlog | [CL project (coastlinetqs.atlassian.net)](https://coastlinetqs.atlassian.net/jira/software/projects/CL/summary) |
-| Xray test plan | _Set up in I2_ |
+| Xray test plan | [CL-93](https://coastlinetqs.atlassian.net/browse/CL-93) (CI imports the Cucumber results on every push to `main`) |
 | Static analysis (SonarCloud) | [backend](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-backend) · [simulator](https://sonarcloud.io/project/overview?id=coastline-tqs_coastline-simulator) (private projects: members of the `coastline-tqs` organization) |
 | API documentation (Swagger UI) | Deployed: http://deti-tqs-17.ua.pt/swagger-ui.html · Local: http://localhost:8080/swagger-ui.html |
 | Observability dashboard (Grafana) | http://deti-tqs-17.ua.pt/grafana/ (UA network or VPN) |
 | Deployed application | http://deti-tqs-17.ua.pt (UA network or VPN) |
 | Staging (`Dev`) | http://deti-tqs-17.ua.pt:8081 (UA network or VPN) |
-| Product Specification report | [`docs/`](docs) |
-| QA Manual | [`docs/`](docs) |
+| CI and nightly test runs | [CI](https://github.com/DukDani/CoastLine-TQS-Project/actions/workflows/ci.yml) · [E2E](https://github.com/DukDani/CoastLine-TQS-Project/actions/workflows/e2e.yml) · [Performance](https://github.com/DukDani/CoastLine-TQS-Project/actions/workflows/performance.yml) |
+| Product Specification report | [PDF](docs/CoastLine-%20Product%20Specs%20report%20(Final)%20-%20G35.pdf) · [source](docs/product-spec/product-spec.md) |
+| QA Manual | [PDF](docs/CoastLine-%20QA%20Manual%20(Final)%20-%20G35.pdf) · [source](docs/qa-manual/qa-manual.md) |
 
 ## Quick start
 
@@ -77,25 +82,6 @@ docker compose up --build        # optional: cp .env.example .env to override cr
 > If you ran an older version of the stack, reset volumes once with `docker compose down -v`
 > (the RabbitMQ user and DB schema management changed).
 
-### Maintenance API
-
-All maintenance endpoints require a bearer token. Operators and admins can list technicians and open tickets.
-Technicians can list only their own tickets, ordered by SLA deadline, and close tickets assigned to them.
-
-| Endpoint | Access | Purpose |
-|---|---|---|
-| `GET /api/maintenance/technicians` | Operator/admin | Lists technicians available for assignment |
-| `POST /api/maintenance/tickets` | Operator/admin | Opens a ticket; SLA is 4 h in high season and 24 h otherwise |
-| `GET /api/maintenance/tickets` | Technician | Lists assigned tickets, earliest deadline first |
-| `PATCH /api/maintenance/tickets/{id}/complete` | Assigned technician | Closes an open ticket and records closure time and SLA breach |
-
-Closing the final open ticket returns a vehicle in maintenance to available and clears its fault. A vehicle with
-another open ticket remains in maintenance; a retired vehicle is never restored. Closing after the deadline sets
-`slaBreached` to `true` in the response and stored ticket.
-
-The public `GET /api/vehicles/available` returns only reservable vehicle identifiers, types and hub codes.
-Full vehicle telemetry and fleet-state counts are restricted to operator/admin/technician roles.
-
 ### Running modules locally
 
 ```bash
@@ -109,6 +95,25 @@ cd simulator && ./mvnw spring-boot:run
 
 # frontend
 cd frontend && npm ci && npm run dev
+npm run lint && npm run build   # lint and type check, as in CI
+```
+
+### Other tests
+
+| Tests | Where | How to run |
+|---|---|---|
+| Acceptance (Gherkin, Cucumber) | [`backend/src/test/resources/features`](backend/src/test/resources/features) | Part of `./mvnw verify` in `backend/` |
+| End to end and accessibility (Playwright, axe) | [`e2e/`](e2e) | Against a running stack: `cd e2e && npm ci && npx playwright install chromium && npm test`. See [`e2e/README.md`](e2e/README.md) |
+| SLOs, stress and soak (k6) | [`tests/k6`](tests/k6) | From the [Performance](https://github.com/DukDani/CoastLine-TQS-Project/actions/workflows/performance.yml) workflow ("Run workflow"); it also runs the SLO test every night |
+
+The QA Manual, section 5, describes the test strategy and the latest results.
+
+### Reports
+
+Both reports are written in Markdown and built into the PDFs in [`docs/`](docs) with Docker:
+
+```bash
+bash docs/build-reports.sh
 ```
 
 ## Deployment
@@ -198,7 +203,7 @@ Every account starts as a tourist. An admin assigns the other roles:
 
 | Endpoint | Who | What it does |
 |---|---|---|
-| `PUT /api/vehicles/{code}/status` | Operator, admin | Changes a vehicle's state (US2.3) |
+| `PUT /api/vehicles/{code}/status` | Operator, admin | Changes a vehicle's state (US5.2) |
 | `POST /api/hubs`, `POST /api/vehicles` | Operator, admin | Registers a hub or a vehicle (US5.1) |
 | `GET /api/hubs` | Operator, admin, municipality manager | Lists the hubs with their capacity and zone |
 | `GET /api/kpis?from=YYYY-MM-DD&to=YYYY-MM-DD&season=HIGH` | Municipality manager, admin | Business KPIs and technical metrics for the period (US8.1). `season` is optional (`CUSTOM` by default); 400 if the period ends before it starts or is longer than 366 days |
@@ -287,5 +292,24 @@ exactly one season (BR8); the database refuses an overlap too. Each zone has a v
 cannot end at a hub of a zone that already holds today's cap (BR3); vehicles on a trip do not count, and lowering a
 cap moves no vehicle. Flyway seeds scenario S4: the beach zone (hub Praia) takes 30 vehicles in low season and 60 in
 high season, the old town (hub Centro) 25 all year. In the web UI this is the **Seasonal rules** page.
+
+### Maintenance API
+
+All maintenance endpoints require a bearer token. Operators and admins can list technicians and open tickets.
+Technicians can list only their own tickets, ordered by SLA deadline, and close tickets assigned to them.
+
+| Endpoint | Access | Purpose |
+|---|---|---|
+| `GET /api/maintenance/technicians` | Operator/admin | Lists technicians available for assignment |
+| `POST /api/maintenance/tickets` | Operator/admin | Opens a ticket; SLA is 4 h in high season and 24 h otherwise |
+| `GET /api/maintenance/tickets` | Technician | Lists assigned tickets, earliest deadline first |
+| `PATCH /api/maintenance/tickets/{id}/complete` | Assigned technician | Closes an open ticket and records closure time and SLA breach |
+
+Closing the final open ticket returns a vehicle in maintenance to available and clears its fault. A vehicle with
+another open ticket remains in maintenance; a retired vehicle is never restored. Closing after the deadline sets
+`slaBreached` to `true` in the response and stored ticket.
+
+The public `GET /api/vehicles/available` returns only reservable vehicle identifiers, types and hub codes.
+Full vehicle telemetry and fleet-state counts are restricted to operator/admin/technician roles.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [AGENTS.md](AGENTS.md) for AI agent instructions.

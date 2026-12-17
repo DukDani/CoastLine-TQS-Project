@@ -2,10 +2,10 @@
 title: "CoastLine: product specification report"
 subtitle: "Teste e Qualidade de Software, Group 35, Iteration 5 (final)"
 author:
-  - "Daniel Duque (NMEC ______)"
-  - "Guilherme Martins (NMEC ______)"
-  - "Pedro Rocha (NMEC ______)"
-date: "v2026-12-16"
+  - "Daniel Duque (NMEC 124880)"
+  - "Guilherme Martins (NMEC 125260)"
+  - "Pedro Rocha (NMEC 125296)"
+date: "v2026-12-17"
 lang: en
 toc: true
 toc-depth: 2
